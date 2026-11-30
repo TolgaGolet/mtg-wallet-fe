@@ -1,5 +1,5 @@
 // @ts-check
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -24,11 +24,16 @@ import {
 // request is forgotten, so coming back to the link (or Retry) sends it again.
 const requests = new Map();
 
-/** @param {string} url */
-function postOnce(url) {
+/**
+ * @param {string} url
+ * @param {(data: any) => void} [onSuccess] runs once, with the request: not again when the page is remounted
+ */
+function postOnce(url, onSuccess) {
   if (!requests.has(url)) {
     // The page shows the error itself, so no toast
-    const request = publicApi.post(url, {}, { silentErrors: true });
+    const request = publicApi
+      .post(url, {}, { silentErrors: true })
+      .then(({ data }) => onSuccess?.(data));
     request.catch(() => {
       if (requests.get(url) === request) requests.delete(url);
     });
@@ -47,6 +52,7 @@ export function resetTokenActionRequests() {
  * @property {string} title e.g. "Email verification"
  * @property {(token: string) => string} url the endpoint that consumes the token from the route
  * @property {string} successMessage shown once the request succeeded
+ * @property {(data: any) => void} [onSuccess] gets the answer, once per link
  */
 
 /**
@@ -54,7 +60,12 @@ export function resetTokenActionRequests() {
  * result to screen readers.
  * @param {TokenActionPageProps} props
  */
-export default function TokenActionPage({ title, url, successMessage }) {
+export default function TokenActionPage({
+  title,
+  url,
+  successMessage,
+  onSuccess,
+}) {
   const { token } = useParams();
   const [state, setState] = useState(
     /** @type {{ status: "loading" | "done" | "error", message?: string, canRetry?: boolean }} */ ({
@@ -63,6 +74,8 @@ export default function TokenActionPage({ title, url, successMessage }) {
   );
   const [attempt, setAttempt] = useState(0);
   const requestUrl = token ? url(token) : null;
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
 
   useEffect(() => {
     if (!requestUrl) {
@@ -70,7 +83,7 @@ export default function TokenActionPage({ title, url, successMessage }) {
     }
     let isCurrent = true;
     setState({ status: "loading" });
-    postOnce(requestUrl)
+    postOnce(requestUrl, (data) => onSuccessRef.current?.(data))
       .then(() => isCurrent && setState({ status: "done" }))
       .catch(
         (error) =>

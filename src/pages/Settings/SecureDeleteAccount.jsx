@@ -6,16 +6,12 @@ import {
   Stack,
   Button,
   PasswordInput,
-  TextInput,
   Text,
 } from "@mantine/core";
 import { IconAlertCircle } from "@tabler/icons-react";
 import { useForm } from "@mantine/form";
-import {
-  requirePassword,
-  TOTP_INPUT_PROPS,
-  validateTotp,
-} from "../../validation/rules";
+import SecondFactorInput from "../../components/SecondFactorInput";
+import { requirePassword, validateSecondFactor } from "../../validation/rules";
 
 /**
  * The account-deletion dialog. Its form is mounted only while the dialog is open (Mantine's Modal
@@ -78,7 +74,7 @@ function DeleteAccountForm({
     },
     validate: {
       password: requirePassword,
-      ...(twoFactorEnabled && { totpCode: validateTotp }),
+      ...(twoFactorEnabled && { totpCode: validateSecondFactor }),
     },
   });
 
@@ -115,13 +111,10 @@ function DeleteAccountForm({
         />
 
         {twoFactorEnabled && (
-          <TextInput
-            required
+          <SecondFactorInput
             label="2FA Code"
-            placeholder="Enter your 6-digit 2FA code"
-            {...TOTP_INPUT_PROPS}
+            placeholder="6-digit code or backup code"
             {...form.getInputProps("totpCode")}
-            size="md"
           />
         )}
 

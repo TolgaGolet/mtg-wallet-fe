@@ -228,6 +228,33 @@ describe("loginUser results", () => {
     expect(screen.getByTestId("user")).toHaveTextContent("ada");
   });
 
+  test("a login sends this browser's device token and saves a new one outside the session", async () => {
+    const post = vi
+      .spyOn(publicApi, "post")
+      .mockResolvedValue({ data: { ...TOKENS, deviceToken: "device-1" } });
+    const latest = renderContext();
+
+    await login(latest, { username: "ada", password: "pw" });
+    expect(JSON.parse(localStorage.getItem(KEY))).toEqual(TOKENS);
+
+    await login(latest, { username: "ada", password: "pw" });
+    expect(post).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ deviceToken: "device-1" })
+    );
+  });
+
+  test("adopting an answer stores only its tokens, never the backup codes in it", () => {
+    const latest = renderContext();
+
+    act(() =>
+      latest.auth.adoptTokens({ ...TOKENS, backupCodes: ["AAAA-BBBB-CCCC"] })
+    );
+
+    expect(JSON.parse(localStorage.getItem(KEY))).toEqual(TOKENS);
+    expect(latest.auth.authTokens).toEqual(TOKENS);
+  });
+
   // The verification prompt follows the error code, not the message text
   test.each([
     [
@@ -258,9 +285,50 @@ describe("loginUser results", () => {
       status: "error",
       message,
       isEmailVerificationRequired,
+      isTooManyAttempts: false,
     });
     expect(localStorage.getItem(KEY)).toBeNull();
   });
+
+  // Regression: the per-IP rate limit (429 without a code) looked like a locked second factor
+  test.each([
+    ["a locked second factor", { "x-error-code": "TOO_MANY_ATTEMPTS" }, true],
+    ["the per-IP rate limit", {}, false],
+  ])(
+    "429 from %s: isTooManyAttempts",
+    async (_name, headers, isTooManyAttempts) => {
+      vi.spyOn(publicApi, "post").mockRejectedValue({
+        response: { status: 429, data: "Too many", headers },
+      });
+      const latest = renderContext();
+
+      const result = await login(latest, { username: "ada", password: "pw" });
+
+      expect(result).toMatchObject({ status: "error", isTooManyAttempts });
+    }
+  );
+
+  test.each([
+    ["ada", true],
+    ["grace", false],
+    [undefined, false],
+  ])(
+    "endLocalSession(%s) in a browser where ada is signed in",
+    (username, ends) => {
+      store(TOKENS);
+      const post = vi.spyOn(publicApi, "post");
+      const latest = renderContext();
+
+      act(() => latest.auth.endLocalSession(username));
+
+      expect(screen.getByTestId("user")).toHaveTextContent(
+        ends ? "nobody" : "ada"
+      );
+      expect(localStorage.getItem(KEY) === null).toBe(ends);
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/); // stays on the page
+      expect(post).not.toHaveBeenCalled();
+    }
+  );
 
   test("a network error resolves to an error with an empty message instead of throwing", async () => {
     vi.spyOn(publicApi, "post").mockRejectedValue(new Error("Network Error"));
@@ -272,6 +340,7 @@ describe("loginUser results", () => {
       status: "error",
       message: "",
       isEmailVerificationRequired: false,
+      isTooManyAttempts: false,
     });
   });
 

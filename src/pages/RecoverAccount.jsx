@@ -5,7 +5,7 @@ export default function RecoverAccount() {
     <TokenActionPage
       title="Account recovery"
       url={(token) => `auth/account-recovery/recover/${token}`}
-      successMessage="Two-factor authentication has been disabled for your account. Turn it on again in Settings once you have logged in, to keep your account secure."
+      successMessage="Two-factor authentication will be turned off for your account in 72 hours. We have emailed you a link to cancel this; signing in with an authenticator or backup code cancels it too."
     />
   );
 }

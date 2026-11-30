@@ -93,3 +93,66 @@ test("a wrong password shows the server's message without the resend link", asyn
     })
   ).toBeNull();
 });
+
+test("a backup code is sent only when submitted", async () => {
+  const loginUser = vi.fn().mockResolvedValue({ status: "totp" });
+  const { user } = renderLogin(loginUser);
+  await signIn(user);
+
+  await user.type(
+    await screen.findByRole("textbox", { name: /verification code/i }),
+    "ABCD-EFGH-JKLM"
+  );
+  expect(loginUser).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(loginUser).toHaveBeenLastCalledWith(
+    expect.objectContaining({ verificationCode: "ABCD-EFGH-JKLM" })
+  );
+});
+
+test("a rate limit at the code step keeps the code step", async () => {
+  const loginUser = vi
+    .fn()
+    .mockResolvedValueOnce({ status: "totp" })
+    .mockResolvedValueOnce({
+      status: "error",
+      message: "Too many requests",
+      isTooManyAttempts: false,
+    });
+  const { user } = renderLogin(loginUser);
+  await signIn(user);
+  const code = await screen.findByRole("textbox", {
+    name: /verification code/i,
+  });
+  await user.type(code, "123456");
+
+  expect(await screen.findByText("Too many requests")).toBeInTheDocument();
+  expect(
+    screen.getByRole("textbox", { name: /verification code/i })
+  ).toHaveValue("123456");
+});
+
+// SEC-03: too many wrong codes lock the second factor
+test("a locked second factor returns to the password step", async () => {
+  const loginUser = vi
+    .fn()
+    .mockResolvedValueOnce({ status: "totp" })
+    .mockResolvedValueOnce({
+      status: "error",
+      message: "An error occurred: Too many attempts.",
+      isTooManyAttempts: true,
+    });
+  const { user } = renderLogin(loginUser);
+  await signIn(user);
+  await user.type(
+    await screen.findByRole("textbox", { name: /verification code/i }),
+    "123456"
+  );
+
+  expect(
+    await screen.findByRole("textbox", { name: /username/i })
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("An error occurred: Too many attempts.")
+  ).toBeInTheDocument();
+});

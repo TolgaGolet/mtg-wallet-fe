@@ -7,6 +7,7 @@ import {
   passwordRequirements,
   PASSWORD_REGEX,
   requirePassword,
+  SECOND_FACTOR_REGEX,
   TOTP_REGEX,
   USERNAME_REGEX,
   validateAmountMax,
@@ -30,10 +31,14 @@ describe("rules match the backend", () => {
     [EMAIL_REGEX, "^[a-zA-Z0-9_!#$%&'*+/=?`{|}~^.-]+@[a-zA-Z0-9.-]+$"],
     [
       PASSWORD_REGEX,
-      '^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*(),.?":{}|<>])[A-Za-z\\d!@#$%^&*(),.?":{}|<>]{8,64}$',
+      "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[\\p{P}\\p{S}])[\\p{L}\\p{M}\\p{N}\\p{P}\\p{S} ]{8,64}$",
     ],
     [ENTITY_NAME_REGEX, "^[a-zA-Z0-9\\sçğıöşüÇĞİÖŞÜ]+$"],
     [TOTP_REGEX, "^\\d{6}$"],
+    [
+      SECOND_FACTOR_REGEX,
+      "^([0-9]{6}|[A-Za-z2-9]{4}-?[A-Za-z2-9]{4}-?[A-Za-z2-9]{4})$",
+    ],
   ])("%s", (regex, backendSource) => {
     // \/ in a JS regex literal is the same character as / in the Java string, and Java's \s
     // (ASCII whitespace only) is spelled out in JS, whose \s also matches Unicode spaces
@@ -50,7 +55,12 @@ describe("rules match the backend", () => {
   });
 
   test("limits", () => {
-    expect(LIMITS).toEqual({ accounts: 40, categories: 200, payees: 200 });
+    expect(LIMITS).toEqual({
+      accounts: 40,
+      categories: 200,
+      payees: 200,
+      trustedDevices: 10,
+    });
   });
 });
 
@@ -79,8 +89,14 @@ describe("validators", () => {
     expect(validatePassword("Abcdef1!")).toBeNull();
     expect(validatePassword("")).toBe("Password is required");
     expect(validatePassword("abcdef1!")).not.toBeNull(); // no uppercase
-    // The old per-requirement checks accepted this, but the backend rejects the space
-    expect(validatePassword("Abc def1!")).not.toBeNull();
+    // SEC-13: any printable character, e.g. spaces, "-" and letters outside ASCII
+    expect(validatePassword("Abc def1!")).toBeNull();
+    expect(validatePassword("Şifre-A-12 ğ")).toBeNull();
+    expect(validatePassword("Abcdef1!\t")).not.toBeNull();
+    // 64 characters, but more than the 72 bytes bcrypt takes
+    expect(validatePassword("Aa1!" + "ş".repeat(60))).toBe(
+      "Password is too long"
+    );
   });
 
   test("existing passwords are only required, the server checks them", () => {

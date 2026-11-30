@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import ForgotPassword from "./ForgotPassword";
 import ResetPassword from "./ResetPassword";
 import { renderWithProviders } from "../test/renderWithProviders";
+import { getDeviceToken } from "../utils/deviceToken";
 import { publicApi } from "../api/client";
 
 const VALID_PASSWORD = "Str0ng!Pass";
@@ -101,6 +102,39 @@ describe("ResetPassword", () => {
     });
     await user.click(screen.getByRole("button", { name: "Okay" }));
     expect(location()).toBe("/");
+  });
+
+  // SEC-02: with 2FA on, the emailed link alone isn't enough
+  test("asks for a code when the account has 2FA, and sends it", async () => {
+    post.mockRejectedValueOnce({
+      response: {
+        status: 400,
+        headers: { "x-error-code": "SECOND_FACTOR_REQUIRED" },
+      },
+    });
+    const { user } = renderPage();
+    await typePasswords(user, VALID_PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await user.type(await screen.findByLabelText(/2fa code/i), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await screen.findByText("Password reset successful");
+    expect(post).toHaveBeenLastCalledWith("auth/password-reset/reset/tok-123", {
+      password: VALID_PASSWORD,
+      verificationCode: "123456",
+    });
+  });
+
+  test("saves the device token, so this browser can sign in while the login is locked", async () => {
+    post.mockResolvedValue({ data: { username: "ada", deviceToken: "d1" } });
+    const { user } = renderPage();
+
+    await typePasswords(user, VALID_PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await screen.findByText("Password reset successful");
+    expect(getDeviceToken("ada")).toBe("d1");
   });
 
   test("mismatched passwords are reported and nothing is sent", async () => {
