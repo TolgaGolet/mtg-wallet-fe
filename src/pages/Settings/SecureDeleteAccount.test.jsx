@@ -4,6 +4,8 @@ import Settings from "./Settings";
 import { ok, renderWithProviders } from "../../test/renderWithProviders";
 
 const mockApi = vi.hoisted(() => ({ get: vi.fn(), delete: vi.fn() }));
+// Has its own tests and requests
+vi.mock("./TrustedDevices", () => ({ default: () => null }));
 vi.mock("../../utils/useAxios", () => ({ default: () => mockApi }));
 
 const renderDialog = (props = {}) => {
@@ -78,7 +80,7 @@ describe("SecureDeleteAccount", () => {
     await user.click(deleteButton());
 
     expect(
-      await screen.findByText("Verification code must be a 6-digit number")
+      await screen.findByText("Enter the 6-digit code or a backup code")
     ).toBeVisible();
     expect(onDelete).not.toHaveBeenCalled();
   });

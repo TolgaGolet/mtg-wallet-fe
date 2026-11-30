@@ -22,17 +22,30 @@ const renderSetup = (twoFactorEnabled) => {
   const close = vi.fn();
   const onChange = vi.fn();
   const adoptTokens = vi.fn();
+  const onBackupCodes = vi.fn();
+  const onBusyChange = vi.fn();
   const view = renderWithProviders(
     <TotpSetup
       close={close}
       twoFactorEnabled={twoFactorEnabled}
       onChange={onChange}
+      onBackupCodes={onBackupCodes}
+      onBusyChange={onBusyChange}
     />,
     { auth: { adoptTokens } }
   );
-  return { ...view, close, onChange, adoptTokens };
+  return {
+    ...view,
+    close,
+    onChange,
+    adoptTokens,
+    onBackupCodes,
+    onBusyChange,
+  };
 };
 
+const typePassword = (user) =>
+  user.type(screen.getByLabelText(/^password/i), "Secret123!");
 const enableCode = () =>
   screen.findByRole("textbox", { name: /verification code/i });
 const enableButton = () =>
@@ -62,6 +75,8 @@ describe("enabling 2FA", () => {
     expect(verify).toBeDisabled();
 
     await user.type(code, "6");
+    expect(verify).toBeDisabled(); // SEC-04: the password is needed too
+    await typePassword(user);
     expect(verify).toBeEnabled();
   });
 
@@ -73,6 +88,7 @@ describe("enabling 2FA", () => {
     );
     const { user, close, onChange, adoptTokens } = renderSetup(false);
     await user.type(await enableCode(), "123456");
+    await typePassword(user);
 
     await user.click(enableButton());
 
@@ -102,14 +118,19 @@ describe("disabling 2FA", () => {
   });
 
   test("sends the current code, then closes and reports 2FA as off", async () => {
-    const { user, close, onChange } = renderSetup(true);
+    const { user, close, onChange, onBusyChange } = renderSetup(true);
 
     await user.type(disableCode(), "654321");
+    await typePassword(user);
     await user.click(disableButton());
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(false));
+    await waitFor(() =>
+      expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+    );
     expect(mockApi.post).toHaveBeenCalledWith("auth/totp/disable", {
       code: "654321",
+      password: "Secret123!",
     });
     expect(close).toHaveBeenCalled();
     expect(showNotification).toHaveBeenCalledWith(
@@ -125,10 +146,33 @@ describe("disabling 2FA", () => {
     const { user, close, onChange } = renderSetup(true);
 
     await user.type(disableCode(), "654321");
+    await typePassword(user);
     await user.click(disableButton());
 
     await waitFor(() => expect(disableButton()).toBeEnabled());
     expect(close).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+test("new backup codes are requested with password and code", async () => {
+  mockApi.post.mockImplementation(() =>
+    ok({ backupCodes: ["AAAA-BBBB-CCCC"] })
+  );
+  const { user, onBackupCodes, close } = renderSetup(true);
+
+  await user.type(disableCode(), "654321");
+  await typePassword(user);
+  await user.click(
+    screen.getByRole("button", { name: "Get new backup codes" })
+  );
+
+  await waitFor(() =>
+    expect(onBackupCodes).toHaveBeenCalledWith(["AAAA-BBBB-CCCC"])
+  );
+  expect(mockApi.post).toHaveBeenCalledWith("auth/totp/backup-codes", {
+    code: "654321",
+    password: "Secret123!",
+  });
+  expect(close).not.toHaveBeenCalled();
 });

@@ -4,6 +4,7 @@ import {
   Text,
   Button,
   TextInput,
+  PasswordInput,
   Stack,
   Group,
   Alert,
@@ -25,34 +26,43 @@ import useAxios from "../../utils/useAxios";
 import showNotification from "../../components/showNotification";
 import LoadError from "../../components/LoadError";
 import useApiQuery from "../../utils/useApiQuery";
-import { TOTP_INPUT_PROPS, validateTotp } from "../../validation/rules";
+import SecondFactorInput from "../../components/SecondFactorInput";
+import {
+  requirePassword,
+  TOTP_INPUT_PROPS,
+  validateSecondFactor,
+  validateTotp,
+} from "../../validation/rules";
 import AuthContext from "../../context/AuthContext";
 
-/** A one-field form for a 6-digit authenticator code, validated as the user types. */
-const useCodeForm = () =>
+/** Password + code, validated as the user types: a session alone must not change 2FA. */
+const useCodeForm = (validateCode) =>
   useForm({
     validateInputOnChange: true,
-    initialValues: { code: "" },
-    validate: { code: validateTotp },
+    initialValues: { code: "", password: "" },
+    validate: { code: validateCode, password: requirePassword },
   });
 
-const codeInputProps = {
-  ...TOTP_INPUT_PROPS,
-  autoFocus: true,
-  size: "md",
-};
-
 /**
- * The body of the 2FA dialog (Settings gives the dialog its title).
+ * Turns 2FA on or off (TwoFactorDialog shows it).
  * `onChange(enabled)` tells the parent the new 2FA state, so it can update without a reload.
+ * `onBackupCodes(codes)` hands it new backup codes, which it then shows instead of this.
+ * `onBusyChange(busy)` tells it when a request runs whose answer must not be missed (it can carry those codes).
  */
-export function TotpSetup({ close, twoFactorEnabled, onChange }) {
+export function TotpSetup({
+  close,
+  twoFactorEnabled,
+  onChange,
+  onBackupCodes,
+  onBusyChange,
+}) {
   const [isDisabling, setIsDisabling] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const callApi = useAxios();
   const { adoptTokens } = useContext(AuthContext);
-  const enableForm = useCodeForm();
-  const disableForm = useCodeForm();
+  const enableForm = useCodeForm(validateTotp);
+  const disableForm = useCodeForm(validateSecondFactor);
   // Only a user without 2FA needs a new secret and QR code
   const setupQuery = useApiQuery(
     (signal) =>
@@ -67,38 +77,55 @@ export function TotpSetup({ close, twoFactorEnabled, onChange }) {
   const loading = setupQuery.loading || isDisabling;
   const loadError = Boolean(setupQuery.error);
 
-  const verifyAndEnableTotp = ({ code }) => {
-    setVerifying(true);
-    callApi
-      .post("auth/totp/verify-setup", { code })
-      .then(({ data }) => {
+  const run = (setRunning, request, onDone) => {
+    const setBusy = (busy) => {
+      setRunning(busy);
+      onBusyChange(busy);
+    };
+    setBusy(true);
+    request
+      .then(onDone)
+      .catch(() => {
+        // The API client has shown the error
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const verifyAndEnableTotp = ({ code, password }) => {
+    run(
+      setVerifying,
+      callApi.post("auth/totp/verify-setup", { code, password }),
+      ({ data }) => {
         // Enabling 2FA revokes every session, this one too, and answers a fresh token pair:
         // keep using the old tokens and the next request logs the user out
         if (data?.accessToken) {
           adoptTokens(data);
         }
-        setVerifying(false);
         showNotification("2FA has been successfully enabled!", "success");
-        close();
-        onChange?.(true);
-      })
-      .catch(() => {
-        setVerifying(false);
-      });
+        onBackupCodes(data.backupCodes);
+        onChange(true);
+      }
+    );
   };
 
-  const handleDisable2FA = ({ code }) => {
-    setIsDisabling(true);
-    callApi
-      .post("auth/totp/disable", { code })
-      .then(() => {
+  const handleRegenerate = ({ code, password }) => {
+    run(
+      setIsRegenerating,
+      callApi.post("auth/totp/backup-codes", { code, password }),
+      ({ data }) => onBackupCodes(data.backupCodes)
+    );
+  };
+
+  const handleDisable2FA = ({ code, password }) => {
+    run(
+      setIsDisabling,
+      callApi.post("auth/totp/disable", { code, password }),
+      () => {
         showNotification("2FA has been successfully disabled!", "success");
         close();
-        onChange?.(false);
-      })
-      .catch(() => {
-        setIsDisabling(false);
-      });
+        onChange(false);
+      }
+    );
   };
 
   if (twoFactorEnabled) {
@@ -111,26 +138,41 @@ export function TotpSetup({ close, twoFactorEnabled, onChange }) {
             color="teal"
           >
             Your account is currently protected with two-factor authentication.
-            To disable 2FA, please enter your current authenticator code for
-            verification.
+            To disable it or to get new backup codes, please enter your password
+            and a current code.
           </Alert>
 
           <form onSubmit={disableForm.onSubmit(handleDisable2FA)}>
             <Stack gap="md">
-              <TextInput
+              <SecondFactorInput
                 label="Current 2FA Code"
-                placeholder="Enter your 6-digit code"
+                placeholder="6-digit code or backup code"
                 {...disableForm.getInputProps("code")}
-                {...codeInputProps}
+                autoFocus
+              />
+              <PasswordInput
+                label="Password"
+                autoComplete="current-password"
+                {...disableForm.getInputProps("password")}
                 required
+                size="md"
               />
 
               <Group justify="center">
                 <Button
+                  variant="light"
+                  loading={isRegenerating}
+                  disabled={!disableForm.isValid() || loading}
+                  onClick={disableForm.onSubmit(handleRegenerate)}
+                  size="md"
+                >
+                  Get new backup codes
+                </Button>
+                <Button
                   type="submit"
                   color="red"
                   loading={loading}
-                  disabled={!disableForm.isValid()}
+                  disabled={!disableForm.isValid() || isRegenerating}
                   size="md"
                 >
                   Verify and Disable 2FA
@@ -206,7 +248,17 @@ export function TotpSetup({ close, twoFactorEnabled, onChange }) {
                     label="Verification Code"
                     placeholder="Enter the 6-digit code"
                     {...enableForm.getInputProps("code")}
-                    {...codeInputProps}
+                    {...TOTP_INPUT_PROPS}
+                    autoFocus
+                    size="md"
+                  />
+                  <PasswordInput
+                    label="Password"
+                    autoComplete="current-password"
+                    {...enableForm.getInputProps("password")}
+                    required
+                    mt="sm"
+                    size="md"
                   />
 
                   <Group justify="space-between">

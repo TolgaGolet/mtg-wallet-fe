@@ -12,20 +12,26 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import PasswordStrength from "../components/PasswordStrength";
+import SecondFactorInput from "../components/SecondFactorInput";
 import openSuccessDialog from "../components/openSuccessDialog";
+import { saveDeviceToken } from "../utils/deviceToken";
 import { publicApi } from "../api/client";
-import { validatePassword } from "../validation/rules";
+import { getErrorCode, SECOND_FACTOR_REQUIRED } from "../api/errorCodes";
+import { validatePassword, validateSecondFactor } from "../validation/rules";
 
 const ResetPassword = () => {
   const { user } = useContext(AuthContext);
   const { token } = useParams();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
+  // Known only from the server's answer: accounts with 2FA need a code besides the emailed link
+  const [isCodeRequired, setIsCodeRequired] = useState(false);
   const form = useForm({
     validateInputOnChange: true,
     initialValues: {
       password: "",
       confirmPassword: "",
+      verificationCode: "",
     },
 
     validate: {
@@ -36,6 +42,8 @@ const ResetPassword = () => {
         }
         return null;
       },
+      verificationCode: (val) =>
+        isCodeRequired ? validateSecondFactor(val) : null,
     },
   });
 
@@ -48,16 +56,27 @@ const ResetPassword = () => {
   const handleSubmit = async (values) => {
     setIsLoading(true);
     try {
-      await publicApi.post(`auth/password-reset/reset/${token}`, {
-        password: values.password,
-      });
+      const { data } = await publicApi.post(
+        `auth/password-reset/reset/${token}`,
+        {
+          password: values.password,
+          ...(isCodeRequired && { verificationCode: values.verificationCode }),
+        }
+      );
+      // Resetting makes this browser a trusted device
+      if (data?.username) {
+        saveDeviceToken(data.username, data.deviceToken);
+      }
       openSuccessDialog({
         title: "Password reset successful",
         message:
           "Your password has been reset successfully. You can now login.",
         onOk: () => navigate("/", { replace: true }),
       });
-    } catch {
+    } catch (error) {
+      if (getErrorCode(error.response) === SECOND_FACTOR_REQUIRED) {
+        setIsCodeRequired(true);
+      }
       // The API client has shown the server's message or a network error
     } finally {
       setIsLoading(false);
@@ -88,6 +107,15 @@ const ResetPassword = () => {
               size="md"
             />
             <PasswordStrength value={form.values.password} />
+            {isCodeRequired && (
+              <SecondFactorInput
+                label="2FA code"
+                description="The 6-digit code from your authenticator app, or a backup code"
+                {...form.getInputProps("verificationCode")}
+                autoFocus
+                mt="md"
+              />
+            )}
             <Button
               type="submit"
               loading={isLoading}

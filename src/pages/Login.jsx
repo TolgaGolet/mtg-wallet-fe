@@ -15,11 +15,12 @@ import {
   Title,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import SecondFactorInput from "../components/SecondFactorInput";
 import {
   requirePassword,
-  TOTP_INPUT_PROPS,
+  SECOND_FACTOR_REGEX,
   TOTP_REGEX,
-  validateTotp,
+  validateSecondFactor,
   validateUsername,
 } from "../validation/rules";
 import { IconX } from "@tabler/icons-react";
@@ -50,7 +51,8 @@ const Login = () => {
       username: validateUsername,
       // Only required here: the server decides whether the password is right
       password: requirePassword,
-      verificationCode: (val) => (isTotpRequired ? validateTotp(val) : null),
+      verificationCode: (val) =>
+        isTotpRequired ? validateSecondFactor(val) : null,
     },
   });
 
@@ -68,9 +70,9 @@ const Login = () => {
         `${import.meta.env.VITE_RESEND_VERIFY_EMAIL_URL}/${encodeURIComponent(form.values.username)}`
       );
       openSuccessDialog({
-        title: "Verification link resent",
+        title: "Check your email",
         message:
-          "We have sent an email verification link to your email inbox. Please click the link to verify your email address. Then you will be able to login.",
+          "If this account needs verification, we have sent a link to its email inbox. Please click the link to verify your email address. Then you will be able to login.",
         onOk: () => navigate("/", { replace: true }),
       });
     } catch {
@@ -117,6 +119,11 @@ const Login = () => {
       setErrorData({ ...NO_ERROR, message: "" });
       setIsTotpRequired(true);
     } else if (result.message) {
+      // Locked after too many wrong codes: back to the password step instead of inviting more guesses
+      if (result.isTooManyAttempts && isTotpRequired) {
+        setIsTotpRequired(false);
+        form.setFieldValue("verificationCode", "");
+      }
       // Without a message it was a network error, which the client has already shown
       setErrorData({
         isErrorState: true,
@@ -155,9 +162,10 @@ const Login = () => {
                 <Title order={3} mb="md">
                   Two-Factor Authentication
                 </Title>
-                <TextInput
+                <SecondFactorInput
                   label="Verification code"
                   placeholder="Verification code"
+                  description="The 6-digit code from your authenticator app, or a backup code"
                   {...form.getInputProps("verificationCode")}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
@@ -170,9 +178,6 @@ const Login = () => {
                       });
                     }
                   }}
-                  required
-                  size="md"
-                  {...TOTP_INPUT_PROPS}
                   autoFocus
                 />
               </>
@@ -181,7 +186,8 @@ const Login = () => {
               type="submit"
               loading={isLoading}
               disabled={
-                isTotpRequired && form.values.verificationCode?.length !== 6
+                isTotpRequired &&
+                !SECOND_FACTOR_REGEX.test(form.values.verificationCode)
               }
               fullWidth
               mt="xl"

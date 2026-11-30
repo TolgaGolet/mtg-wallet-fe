@@ -10,8 +10,14 @@ import {
   notifySessionChange,
   publicApi,
   readTokens,
+  saveTokens,
 } from "../api/client";
-import { getErrorCode, NOT_VERIFIED_EMAIL } from "../api/errorCodes";
+import { getDeviceToken, saveDeviceToken } from "../utils/deviceToken";
+import {
+  getErrorCode,
+  NOT_VERIFIED_EMAIL,
+  TOO_MANY_ATTEMPTS,
+} from "../api/errorCodes";
 
 const AuthContext = createContext();
 const authTokensLocalStorageKey = import.meta.env
@@ -28,15 +34,13 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
   const { clearColorScheme } = useMantineColorScheme();
 
-  const storeTokens = (tokens) => {
-    localStorage.setItem(authTokensLocalStorageKey, JSON.stringify(tokens));
-    setAuthTokens(tokens);
-  };
+  /** Takes the whole answer of an endpoint that starts or rotates the session. */
+  const adoptTokens = (data) => setAuthTokens(saveTokens(data));
 
   /**
    * Signs in with `{ username, password }`, or `{ verificationCode }` (plus both) for the TOTP step.
    * Resolves to `{ status: "ok" }`, `{ status: "totp" }` (a code is needed next), or
-   * `{ status: "error", message, isEmailVerificationRequired }`. Error toasts come from the client.
+   * `{ status: "error", message, isEmailVerificationRequired, isTooManyAttempts }`. Error toasts come from the client.
    */
   const loginUser = async ({ username, password, verificationCode }) => {
     const url = verificationCode
@@ -47,12 +51,15 @@ export const AuthProvider = ({ children }) => {
         username,
         password,
         verificationCode,
+        deviceToken: getDeviceToken(username),
       });
       if (data?.totpRequired) {
         return { status: "totp" };
       }
       // The backend creates the default categories and payees when the email is verified
-      storeTokens(data);
+      // Before storing the session, which shows the next page
+      saveDeviceToken(username, data.deviceToken);
+      adoptTokens(data);
       return { status: "ok" };
     } catch (error) {
       return {
@@ -60,13 +67,31 @@ export const AuthProvider = ({ children }) => {
         message: getErrorMessage(error, ""),
         isEmailVerificationRequired:
           getErrorCode(error.response) === NOT_VERIFIED_EMAIL,
+        // Not any 429: the per-IP rate limit answers one too, without a code
+        isTooManyAttempts: getErrorCode(error.response) === TOO_MANY_ATTEMPTS,
       };
+    }
+  };
+
+  const clearSession = () => {
+    localStorage.removeItem(authTokensLocalStorageKey);
+    setAuthTokens(null);
+    clearColorScheme();
+  };
+
+  /**
+   * Drops this browser's session if it is `username`'s, for links that ended it on the server. The page stays
+   * where it is, and a session of another account is kept.
+   */
+  const endLocalSession = (username) => {
+    if (username && decodeUser(readTokens())?.sub === username) {
+      clearSession();
     }
   };
 
   const logoutUser = (message = "You have been successfully logged out!") => {
     const tokens = readTokens();
-    // The backend revokes all of the user's sessions from any token it still stores. An expired
+    // The backend ends this device's session from either of its tokens. An expired
     // access token's row may already be gone (old rows are pruned), so send the refresh token then.
     const token =
       tokens?.accessToken && !isTokenExpired(tokens.accessToken)
@@ -85,9 +110,7 @@ export const AuthProvider = ({ children }) => {
         )
         .catch(() => {});
     }
-    localStorage.removeItem(authTokensLocalStorageKey);
-    setAuthTokens(null);
-    clearColorScheme();
+    clearSession();
     navigate("/login", { replace: true });
     showNotification(message, "success");
   };
@@ -143,9 +166,10 @@ export const AuthProvider = ({ children }) => {
     authTokens,
     loginUser,
     logoutUser,
+    endLocalSession,
     signUpUser,
     // For endpoints that rotate the session (e.g. enabling 2FA revokes the old tokens)
-    adoptTokens: storeTokens,
+    adoptTokens,
   };
 
   return (
