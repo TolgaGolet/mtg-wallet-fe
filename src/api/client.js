@@ -40,6 +40,16 @@ export function readTokens() {
   }
 }
 
+/**
+ * Stores the session of an answer that carries one, and returns it. Only the two tokens: the rest of the answer
+ * (backup codes, device token) must never end up in the session.
+ */
+export function saveTokens({ accessToken, refreshToken }) {
+  const tokens = { accessToken, refreshToken };
+  localStorage.setItem(tokensKey(), JSON.stringify(tokens));
+  return tokens;
+}
+
 /** The access token's claims (`sub` is the username), or null when there is none or it can't be decoded. */
 export function decodeUser(tokens) {
   try {
@@ -70,7 +80,7 @@ function authFailure(error) {
   return error;
 }
 
-// Refresh tokens are single-use: the backend revokes all of a user's tokens on a refresh. Tabs
+// Refresh tokens are single-use: a refresh ends the tokens it replaces. Tabs
 // share localStorage but not this module, so two tabs refreshing with the same token would make
 // the second one fail and log both out. The Web Locks API (all evergreen browsers) makes tabs
 // refresh one at a time; without it the refresh just runs.
@@ -123,11 +133,10 @@ async function doRefresh(staleAccessToken) {
       ? authFailure(error)
       : error;
   }
-  const newTokens = response?.data;
-  if (!newTokens?.accessToken) {
+  if (!response?.data?.accessToken) {
     throw authFailure(new Error("Failed to refresh token"));
   }
-  localStorage.setItem(tokensKey(), JSON.stringify(newTokens));
+  const newTokens = saveTokens(response.data);
   handlers.onTokensRefreshed(newTokens);
   return newTokens;
 }

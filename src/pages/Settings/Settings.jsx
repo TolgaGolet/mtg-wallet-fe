@@ -9,22 +9,26 @@ import {
   Modal,
   Container,
   Stack,
+  Text,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { TotpSetup } from "./TotpSetup";
+import TwoFactorDialog from "./TwoFactorDialog";
 import useAxios from "../../utils/useAxios";
 import showNotification from "../../components/showNotification";
 import { useForm } from "@mantine/form";
 import PasswordStrength from "../../components/PasswordStrength";
+import TrustedDevices from "./TrustedDevices";
 import { SecureDeleteAccount } from "./SecureDeleteAccount";
 import AuthContext from "../../context/AuthContext";
 import LoadError from "../../components/LoadError";
+import SecondFactorInput from "../../components/SecondFactorInput";
 import useApiQuery from "../../utils/useApiQuery";
 import {
   requirePassword,
   validateEmail,
   validatePassword,
   validatePersonName,
+  validateSecondFactor,
   validateSurname,
 } from "../../validation/rules";
 
@@ -54,21 +58,32 @@ const SettingsPage = () => {
   ] = useDisclosure(false);
   const callApi = useAxios();
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  // The address in use, and the one that replaces it once its link has been opened
+  const [savedEmail, setSavedEmail] = useState(null);
+  const [pendingEmail, setPendingEmail] = useState(null);
   const userInfoForm = useForm({
     validateInputOnBlur: true,
     initialValues: {
       email: "",
       name: "",
       surname: "",
+      currentPassword: "",
+      verificationCode: "",
     },
 
     validate: {
       email: validateEmail,
       name: validatePersonName,
       surname: validateSurname,
+      // Only a new email address needs the password (and a code when 2FA is on)
+      currentPassword: (val, { email }) =>
+        isNewEmail(email) ? requirePassword(val) : null,
+      verificationCode: (val, { email }) =>
+        isNewEmail(email) && twoFactorEnabled
+          ? validateSecondFactor(val)
+          : null,
     },
   });
-
   const changePasswordForm = useForm({
     validateInputOnChange: true,
     initialValues: {
@@ -96,21 +111,48 @@ const SettingsPage = () => {
     {
       onSuccess: (data) => {
         setTwoFactorEnabled(Boolean(data?.totpEnabled));
+        setSavedEmail(data?.email ?? null);
+        setPendingEmail(data?.pendingEmail ?? null);
         userInfoForm.setValues(toProfile(data));
       },
     }
   );
+  const isNewEmail = (email) => Boolean(savedEmail) && email !== savedEmail;
+  const isEmailChanged = isNewEmail(userInfoForm.values.email);
   const isLoading = settingsQuery.loading || isSavingProfile;
   const loadError = Boolean(settingsQuery.error);
 
   const handleChangeUserInfo = (values) => {
+    const { email, ...names } = toProfile(values);
     setIsSavingProfile(true);
     callApi
-      .post("settings/update", toProfile(values))
-      .then(() => {
+      .post("settings/update", {
+        ...names,
+        // Only when the user changed it: the address shown may no longer be the one in use
+        // (its successor confirmed in another tab), and sending it would ask to change it back
+        ...(isEmailChanged && {
+          email,
+          currentPassword: values.currentPassword,
+          ...(twoFactorEnabled && {
+            verificationCode: values.verificationCode,
+          }),
+        }),
+      })
+      .then(({ data }) => {
         setIsSavingProfile(false);
+        // The old address stays in use until the new one is confirmed; typed secrets don't stay
+        const emailInUse = data?.email ?? savedEmail;
+        setSavedEmail(emailInUse);
+        setPendingEmail(data?.pendingEmail ?? null);
+        userInfoForm.setValues({
+          email: emailInUse,
+          currentPassword: "",
+          verificationCode: "",
+        });
         showNotification(
-          "Settings saved successfully. If you changed your email address, you need to verify your new email",
+          isEmailChanged && email !== emailInUse
+            ? "Settings saved. Open the link we sent to your new email address to start using it"
+            : "Settings saved successfully",
           "success"
         );
       })
@@ -172,6 +214,29 @@ const SettingsPage = () => {
               required
               size="md"
             />
+            <Text size="sm" c="dimmed" role="status">
+              {pendingEmail &&
+                `Waiting for confirmation: ${pendingEmail}. Until then your current address stays in use.`}
+            </Text>
+            {isEmailChanged && (
+              <>
+                <PasswordInput
+                  label="Current Password"
+                  description="Needed to change your email address"
+                  autoComplete="current-password"
+                  {...userInfoForm.getInputProps("currentPassword")}
+                  required
+                  size="md"
+                />
+                {twoFactorEnabled && (
+                  <SecondFactorInput
+                    label="2FA Code"
+                    description="The 6-digit code or a backup code"
+                    {...userInfoForm.getInputProps("verificationCode")}
+                  />
+                )}
+              </>
+            )}
             <TextInput
               label="Name"
               {...userInfoForm.getInputProps("name")}
@@ -259,27 +324,19 @@ const SettingsPage = () => {
             </form>
           </Stack>
         </Modal>
+        <TrustedDevices />
         <SecureDeleteAccount
           opened={deleteModalOpened}
           onClose={closeDeleteModal}
           onDelete={handleDeleteAccount}
           twoFactorEnabled={twoFactorEnabled}
         />
-        <Modal
+        <TwoFactorDialog
           opened={twoFactorModalOpened}
           onClose={closeTwoFactorModal}
-          title={
-            twoFactorEnabled
-              ? "Disable two-factor authentication"
-              : "Set up two-factor authentication"
-          }
-        >
-          <TotpSetup
-            close={closeTwoFactorModal}
-            twoFactorEnabled={twoFactorEnabled}
-            onChange={setTwoFactorEnabled}
-          />
-        </Modal>
+          twoFactorEnabled={twoFactorEnabled}
+          onChange={setTwoFactorEnabled}
+        />
       </Box>
     </Container>
   );

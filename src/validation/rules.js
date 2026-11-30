@@ -1,6 +1,7 @@
 // Form rules shared by every page. They mirror the backend's request validation, so keep them in sync
 // with mtg-wallet-be: WalletUser (username, email, name, password), api/request/ValidationPatterns
-// (account/category/payee names), TotpService (TOTP code) and service/DomainLimits (LIMITS).
+// (account/category/payee names), TotpService (TOTP code), service/DomainLimits and TrustedDeviceService.MAX_DEVICES
+// (LIMITS).
 
 export const USERNAME_REGEX = /^[a-zA-Z0-9]+$/;
 export const USERNAME_LENGTH = { min: 3, max: 15 };
@@ -11,9 +12,14 @@ export const EMAIL_LENGTH = { min: 3, max: 100 };
 export const PERSON_NAME_LENGTH = { min: 3, max: 15 };
 export const SURNAME_MAX_LENGTH = 15;
 
-export const PASSWORD_SPECIAL_CHARACTERS = '!@#$%^&*(),.?":{}|<>';
+/** Any printable character is allowed; the u flag makes the length count characters, as Java does. */
 export const PASSWORD_REGEX =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])[A-Za-z\d!@#$%^&*(),.?":{}|<>]{8,64}$/;
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\p{P}\p{S}])[\p{L}\p{M}\p{N}\p{P}\p{S} ]{8,64}$/u;
+/** bcrypt's limit on the backend (PasswordByteLimit): characters outside ASCII take 2 to 4 bytes. */
+const PASSWORD_MAX_BYTES = 72;
+
+const isPasswordTooLong = (val) =>
+  new TextEncoder().encode(val.normalize("NFC")).length > PASSWORD_MAX_BYTES;
 
 /**
  * Account, category and payee names: letters (incl. Turkish), digits and spaces. The backend's \s is
@@ -23,7 +29,7 @@ export const PASSWORD_REGEX =
 export const ENTITY_NAME_REGEX = /^[a-zA-Z0-9 \t\n\v\f\rçğıöşüÇĞİÖŞÜ]+$/;
 export const ENTITY_NAME_LENGTH = { min: 3, max: 50 };
 
-/** Input props for every 6-digit authenticator code field: number pad and code autofill on phones. */
+/** Input props for the 2FA setup field, which takes only a 6-digit authenticator code: number pad and code autofill on phones. */
 export const TOTP_INPUT_PROPS = {
   maxLength: 6,
   inputMode: "numeric",
@@ -32,7 +38,16 @@ export const TOTP_INPUT_PROPS = {
 
 export const TOTP_REGEX = /^\d{6}$/;
 
-export const LIMITS = { accounts: 40, categories: 200, payees: 200 };
+/** A 6-digit code, or a backup code with or without its dashes. */
+export const SECOND_FACTOR_REGEX =
+  /^([0-9]{6}|[A-Za-z2-9]{4}-?[A-Za-z2-9]{4}-?[A-Za-z2-9]{4})$/;
+
+export const LIMITS = {
+  accounts: 40,
+  categories: 200,
+  payees: 200,
+  trustedDevices: 10,
+};
 
 /**
  * Largest amount an input accepts. The backend allows 16 integer digits (@Digits(16, 2)), but form
@@ -52,12 +67,13 @@ const between = (val, { min, max }) =>
 
 /** Each requirement separately, for the password checklist in the UI. */
 export function passwordRequirements(val = "") {
+  const { length } = [...val];
   return {
-    length: val.length >= 8 && val.length <= 64,
+    length: length >= 8 && length <= 64 && !isPasswordTooLong(val),
     uppercase: /[A-Z]/.test(val),
     lowercase: /[a-z]/.test(val),
     number: /\d/.test(val),
-    special: /[!@#$%^&*(),.?":{}|<>]/.test(val),
+    special: /[\p{P}\p{S}]/u.test(val),
   };
 }
 
@@ -92,9 +108,12 @@ export const validateSurname = (val) =>
 
 export const validatePassword = (val) => {
   if (!val) return "Password is required";
+  if (isPasswordTooLong(val)) {
+    return "Password is too long";
+  }
   return PASSWORD_REGEX.test(val)
     ? null
-    : `Password must be 8-64 characters with an uppercase letter, a lowercase letter, a number and one of ${PASSWORD_SPECIAL_CHARACTERS}, and no other characters`;
+    : "Password must be 8-64 characters with an uppercase letter (A-Z), a lowercase letter (a-z), a number and a special character";
 };
 
 /** For logging in or confirming an existing password: the server decides whether it's right. */
@@ -108,6 +127,13 @@ export const validateEntityName = (val) =>
 /** Optional search keyword: empty, or a valid name of at most 50 characters. */
 export const isValidNameKeyword = (val) =>
   !val || (val.length <= ENTITY_NAME_LENGTH.max && ENTITY_NAME_REGEX.test(val));
+
+export const validateSecondFactor = (val) => {
+  if (!val) return "Verification code is required";
+  return SECOND_FACTOR_REGEX.test(val)
+    ? null
+    : "Enter the 6-digit code or a backup code";
+};
 
 export const validateTotp = (val) => {
   if (!val) return "Verification code is required";

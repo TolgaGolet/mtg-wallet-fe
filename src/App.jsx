@@ -42,6 +42,8 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Settings = lazy(() => import("./pages/Settings/Settings"));
 const AccountRecovery = lazy(() => import("./pages/AccountRecovery"));
 const RecoverAccount = lazy(() => import("./pages/RecoverAccount"));
+const CancelEmailChange = lazy(() => import("./pages/CancelEmailChange"));
+const CancelRecovery = lazy(() => import("./pages/CancelRecovery"));
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -62,6 +64,11 @@ const router = createBrowserRouter(
       <Route path="verify-email/:token" element={<VerifyEmail />} />
       <Route path="account-recovery" element={<AccountRecovery />} />
       <Route path="recover-account/:token" element={<RecoverAccount />} />
+      <Route
+        path="cancel-email-change/:token"
+        element={<CancelEmailChange />}
+      />
+      <Route path="cancel-recovery/:token" element={<CancelRecovery />} />
       <Route path="help-contact" element={<HelpContact />} />
       {/* The old path, for bookmarks */}
       <Route
