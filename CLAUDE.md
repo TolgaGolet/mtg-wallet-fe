@@ -17,6 +17,11 @@ React 18 frontend (Vite, plain JavaScript with JSDoc types, no TypeScript files)
 - `npm run format` / `npm run format:check`: Prettier (`.prettierrc`: es5 trailing commas) over `src/`.
 - Files containing JSX must be `.jsx` (Vite only transforms JSX there).
 
+## Branch flow
+
+- Create feature branches from `test`, never from `main`.
+- Open feature pull requests against `test`. Only `test` is merged into `main`, by its own pull request.
+
 ## Configuration
 
 All API endpoints come from `VITE_*` env vars, read as `import.meta.env.VITE_*` (base URL, login/refresh/logout/sign-up/verify-email paths, and the localStorage key for auth tokens). For local dev, copy `.env.example` to `.env`, which is gitignored. Production values live in Render's environment settings. Vite bakes them in at build time (they end up in the bundle, so never put secrets there); restart the dev server after changing them. `vite.config.js` lists every required one (`REQUIRED_ENV`) and stops dev/build when one is missing; add new vars there.
