@@ -1,4 +1,5 @@
-import { Text } from "@mantine/core";
+import { Group, Text } from "@mantine/core";
+import cx from "clsx";
 import classes from "./Accounts.module.css";
 import { IconArrowRight } from "@tabler/icons-react";
 import AmountFormatter from "../../components/AmountFormatter";
@@ -10,35 +11,36 @@ import { formatAmount } from "../../utils/format";
 const renderAccountCard = (account) => (
   <ClickableCard
     withBorder
-    p="l"
+    p="md"
     pr="xs"
     radius="md"
     key={account.id}
     to={`/accounts/${account.id}`}
     aria-label={`${account.name}, ${account.type?.label}, balance ${formatAmount(account.balance)} ${account.currency?.value}`}
   >
-    <div className={classes.inner}>
-      <div>
-        <Text fz="xl" className={classes.label}>
+    {/* One line at every width: the name shrinks (with an ellipsis), the balance never does */}
+    <Group justify="space-between" wrap="nowrap" gap="sm">
+      <div className={classes.info}>
+        <Text fz="xl" truncate className={classes.label}>
           {account.name}
         </Text>
-        <Text fz="sm">{account.type?.label}</Text>
+        <Text fz="sm" truncate>
+          {account.type?.label}
+        </Text>
       </div>
 
-      <div
-        className={`${classes.balance} ${
-          account.balance < 0 ? classes.negativeBalance : ""
-        }`}
-      >
+      <Group wrap="nowrap" gap="xs" className={classes.balanceAndArrow}>
         <AmountFormatter
           prefix={account.currency?.value}
           value={account.balance}
+          className={cx(
+            classes.balance,
+            account.balance < 0 && classes.negativeBalance
+          )}
         />
-      </div>
-      <div className={classes.rightArrow}>
-        <IconArrowRight aria-hidden />
-      </div>
-    </div>
+        <IconArrowRight aria-hidden className={classes.arrow} />
+      </Group>
+    </Group>
   </ClickableCard>
 );
 

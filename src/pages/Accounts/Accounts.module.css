@@ -1,41 +1,28 @@
+.info {
+  min-width: 0; /* lets the name shrink below its text width, so it can be truncated */
+}
+
 .label {
   font-family:
     Greycliff CF,
     var(--mantine-font-family);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.3; /* truncating hides overflow, so 1 would cut off g, p and y */
 }
 
-.inner {
-  display: flex;
-
-  @media (max-width: $mantine-breakpoint-xs) {
-    flex-direction: column;
-  }
+.balanceAndArrow {
+  flex-shrink: 0;
 }
 
 .balance {
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
   font-weight: bold;
-
-  @media (max-width: $mantine-breakpoint-xs) {
-    justify-content: center;
-    margin-top: var(--mantine-spacing-md);
-  }
+  white-space: nowrap;
 }
 
 .negativeBalance {
-  color: red;
+  color: var(--mantine-color-red-6);
 }
 
-.rightArrow {
-  flex: 0.1;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
+.arrow {
   color: var(--mantine-color-dark-3);
-  margin-left: var(--mantine-spacing-xs);
 }
