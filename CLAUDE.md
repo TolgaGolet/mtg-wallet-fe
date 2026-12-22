@@ -21,6 +21,7 @@ React 18 frontend (Vite, plain JavaScript with JSDoc types, no TypeScript files)
 
 - Create feature branches from `test`, never from `main`.
 - Open feature pull requests against `test`. Only `test` is merged into `main`, by its own pull request.
+- Dependabot version updates target `test` too (`target-branch` in `.github/dependabot.yml`, read from `main`). Its security updates always open against `main`, so change their base to `test` by hand.
 
 ## Configuration
 
