@@ -63,12 +63,14 @@ export default function TransactionRow({ transaction, ...props }) {
 
   return (
     <ClickableCard mb="xs" withBorder aria-label={ariaLabel} {...props}>
-      <Group justify="space-between" align="flex-start">
-        <Box>
+      {/* One layout at every width: long text continues on its next line, the date and amount
+          never shrink or move below it */}
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <Box miw={0} style={{ overflowWrap: "break-word" }}>
           <Text fw="700">{payee?.name}</Text>
           <Text>{categoryLabel(payee?.category)}</Text>
         </Box>
-        <Stack align="flex-end" justify="flex-start" gap="xs">
+        <Stack align="flex-end" justify="flex-start" gap="xs" flex="none">
           <Text>{formattedDateTime}</Text>
           {/* The sign makes income and expense distinguishable without colour */}
           <AmountFormatter
