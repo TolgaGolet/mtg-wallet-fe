@@ -95,3 +95,30 @@ test("opens on click and on Enter", async () => {
 
   expect(onClick).toHaveBeenCalledTimes(2);
 });
+
+// On phones a long category used to push the date and amount onto a line of their own, on the
+// left, while rows with a short one kept them on the right. jsdom has no layout, so this pins
+// what keeps them there: the row can't wrap, only the text shrinks, and the text isn't cut off.
+test("a long payee or category keeps the date and amount on the right", () => {
+  const name = "Example Store With A Very Long Name";
+  const category = {
+    name: "Example Subcategory With Extra Words",
+    parentCategoryName: "Example Parent",
+  };
+  renderRow({ type: { value: "EXP" }, payee: { name, category } });
+
+  const layout = row().firstElementChild;
+  expect(layout).toHaveStyle({ "--group-wrap": "nowrap" });
+  expect(layout.children).toHaveLength(2);
+
+  const [text, dateAndAmount] = layout.children;
+  const categoryText = screen.getByText(`${category.name} (Example Parent)`);
+  expect(text).toContainElement(screen.getByText(name));
+  expect(text).toContainElement(categoryText);
+  expect(text).toHaveStyle({ minWidth: "0", overflowWrap: "break-word" });
+  expect(categoryText).not.toHaveAttribute("data-truncate");
+
+  expect(dateAndAmount).toContainElement(screen.getByText("−₺ 1,234.50"));
+  expect(dateAndAmount.children).toHaveLength(2);
+  expect(dateAndAmount).toHaveStyle({ flexShrink: "0" });
+});
