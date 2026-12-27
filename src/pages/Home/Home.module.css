@@ -16,6 +16,14 @@
   align-items: center;
 }
 
+/* iOS Safari zooms the page into a focused input whose text is under 16px. Phones in landscape are
+   wider than sm, so touch screens count at any width. */
+@media (max-width: $mantine-breakpoint-sm), (pointer: coarse) {
+  .currencyInput {
+    font-size: 16px !important;
+  }
+}
+
 .intervalButton {
   font-size: var(--mantine-spacing-sm) !important;
   font-weight: 700 !important;

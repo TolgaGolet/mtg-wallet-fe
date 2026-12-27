@@ -234,6 +234,7 @@ export default function NetValueCard({ reloadKey }) {
           rightSection={
             isSavingCurrency ? <Loader size={12} aria-hidden /> : undefined
           }
+          classNames={{ input: classes.currencyInput }}
           style={{ width: 90 }}
         />
         <VisuallyHidden role="status">
