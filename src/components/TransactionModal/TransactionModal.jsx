@@ -18,6 +18,7 @@ import { modals } from "@mantine/modals";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useAxios from "../../utils/useAxios";
+import { DATE_TIME_FORMAT } from "../../utils/dates";
 import { trLocaleFilter } from "../../utils/trLocaleFilter";
 import { accountOptionLabel, categoryLabel } from "../../utils/format";
 import { idString } from "../../utils/ids";
@@ -474,6 +475,7 @@ export default function TransactionModal({
               <DateTimePicker
                 label="Date and Time"
                 placeholder="Transaction date and time"
+                valueFormat={DATE_TIME_FORMAT}
                 dropdownType="modal"
                 highlightToday={true}
                 {...form.getInputProps("dateTime")}
