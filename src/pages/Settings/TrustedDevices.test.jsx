@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import TrustedDevices from "./TrustedDevices";
 import { ok, renderWithProviders } from "../../test/renderWithProviders";
+import { formatDateTime } from "../../utils/dates";
 import { getDeviceToken, saveDeviceToken } from "../../utils/deviceToken";
 
 const mockApi = vi.hoisted(() => ({
@@ -50,6 +51,10 @@ test("lists the devices and marks this one", async () => {
   expect(await screen.findByText("Chrome on Windows")).toBeInTheDocument();
   expect(screen.getByText("Firefox on Linux")).toBeInTheDocument();
   expect(screen.getAllByText("This device")).toHaveLength(1);
+  // Instants with a zone, so the shown hour depends on the machine's timezone
+  const added = formatDateTime(DEVICES[0].createdDate);
+  expect(added).toMatch(/^\d{2}\.\d{2}\.2026 \d{2}:\d{2}$/);
+  expect(screen.getAllByText(`Added ${added}`)).toHaveLength(2);
 });
 
 test("removing another device asks first, keeps this browser signed in and reloads", async () => {

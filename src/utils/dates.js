@@ -8,6 +8,26 @@ export function toLocalDateTime(date) {
   return dayjs(date).format("YYYY-MM-DDTHH:mm:ss");
 }
 
+/** How the app shows dates and times to everyone, whatever the browser's language. */
+export const DATE_FORMAT = "DD.MM.YYYY";
+export const DATE_TIME_FORMAT = `${DATE_FORMAT} HH:mm`;
+
+/**
+ * "23.12.2026", in the user's local time; "" without a value.
+ * @param {string | Date | null | undefined} value
+ */
+export function formatDate(value) {
+  return value ? dayjs(value).format(DATE_FORMAT) : "";
+}
+
+/**
+ * "23.12.2026 14:30" (24-hour), in the user's local time; "" without a value.
+ * @param {string | Date | null | undefined} value
+ */
+export function formatDateTime(value) {
+  return value ? dayjs(value).format(DATE_TIME_FORMAT) : "";
+}
+
 /** getDateGroup's buckets, newest first. */
 export const DATE_GROUP_ORDER = [
   "Today",

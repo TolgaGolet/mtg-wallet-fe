@@ -1,4 +1,9 @@
-import { getDateGroup, toLocalDateTime } from "./dates";
+import {
+  formatDate,
+  formatDateTime,
+  getDateGroup,
+  toLocalDateTime,
+} from "./dates";
 
 describe("toLocalDateTime (FE-14)", () => {
   test("formats the local wall-clock time without a zone", () => {
@@ -37,5 +42,31 @@ describe("getDateGroup", () => {
   test("future dates and missing dates", () => {
     expect(getDateGroup(new Date(2026, 10, 15), now)).toBe("Today");
     expect(getDateGroup(null, now)).toBe("Older");
+  });
+});
+
+describe("formatDate and formatDateTime", () => {
+  test("day first with dots, two digits, and a 24-hour time", () => {
+    expect(formatDate("2026-03-05T09:07:00")).toBe("05.03.2026");
+    expect(formatDateTime("2026-03-05T09:07:00")).toBe("05.03.2026 09:07");
+    expect(formatDateTime(new Date(2026, 11, 23, 14, 30))).toBe(
+      "23.12.2026 14:30"
+    );
+  });
+
+  test("midnight is 00:00 and noon is 12:00", () => {
+    expect(formatDateTime("2026-12-23T00:00:00")).toBe("23.12.2026 00:00");
+    expect(formatDateTime("2026-12-23T12:00:00")).toBe("23.12.2026 12:00");
+  });
+
+  // The backend sends the user's wall-clock time without a zone: it must not shift
+  test("a time without a zone is shown as it is, in summer and winter", () => {
+    expect(formatDateTime("2026-07-15T23:59:59.123")).toBe("15.07.2026 23:59");
+    expect(formatDateTime("2026-01-15T00:01:00")).toBe("15.01.2026 00:01");
+  });
+
+  test("a missing value is empty", () => {
+    expect(formatDate(null)).toBe("");
+    expect(formatDateTime(undefined)).toBe("");
   });
 });
