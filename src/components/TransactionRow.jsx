@@ -4,6 +4,7 @@ import AmountFormatter from "./AmountFormatter";
 import ClickableCard from "./ClickableCard";
 import { Currency } from "../enum/Currency";
 import { TYPE, TYPE_LABEL } from "../enum/TransactionType";
+import { formatDateTime } from "../utils/dates";
 import { categoryLabel, formatAmount } from "../utils/format";
 
 const TYPES = {
@@ -37,14 +38,7 @@ export default function TransactionRow({ transaction, ...props }) {
   const { payee, type: transactionType, amount, dateTime } = transaction;
   const typeValue = transactionType?.value;
   const currencyValue = transaction.sourceAccount?.currency?.value;
-  // The browser's locale, so each user sees their own date format
-  const formattedDateTime = new Date(dateTime).toLocaleString(undefined, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const formattedDateTime = formatDateTime(dateTime);
   const type = TYPES[typeValue] ?? TYPES[TYPE.TRANSFER];
   const symbol = Currency[currencyValue]?.symbol || currencyValue;
   const transferText =

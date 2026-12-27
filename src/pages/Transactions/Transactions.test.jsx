@@ -72,3 +72,15 @@ test("a refresh keeps the filter together with its page", async () => {
   expect(transactionSearchCalls()).toHaveLength(1);
   expect(screen.getByLabelText("Notes")).toHaveValue("rent");
 });
+
+test("the date filter shows the day first", async () => {
+  mockApi.post.mockImplementation(() => page([TRANSACTION]));
+  const date = new Date(2026, 2, 5, 12, 0).toISOString();
+  const filter = encodeURIComponent(JSON.stringify({ date }));
+  renderWithProviders(<Transactions />, {
+    route: `/transactions?filter=${filter}`,
+  });
+
+  expect(await screen.findByText("Market")).toBeInTheDocument();
+  expect(screen.getByLabelText("Date")).toHaveTextContent("05.03.2026");
+});

@@ -7,11 +7,10 @@ import openDeleteConfirm from "../../components/openDeleteConfirm";
 import showNotification from "../../components/showNotification";
 import useApiQuery from "../../utils/useApiQuery";
 import useAxios from "../../utils/useAxios";
+import { formatDateTime } from "../../utils/dates";
 import deviceLabel from "../../utils/deviceLabel";
 import { forgetDeviceToken } from "../../utils/deviceToken";
 import { LIMITS } from "../../validation/rules";
-
-const formatDate = (value) => new Date(value).toLocaleString();
 
 /** The browsers the account is or was signed in on. Removing one ends its session. */
 export default function TrustedDevices() {
@@ -98,7 +97,7 @@ export default function TrustedDevices() {
       <Stack component="ul" gap="xs" p={0} m={0}>
         {devices.map((device) => {
           const label = deviceLabel(device.userAgent);
-          const lastActive = formatDate(device.lastUsedAt);
+          const lastActive = formatDateTime(device.lastUsedAt);
           return (
             <Card
               component="li"
@@ -118,7 +117,7 @@ export default function TrustedDevices() {
                     Last active {lastActive}
                   </Text>
                   <Text size="sm" c="dimmed">
-                    Added {formatDate(device.createdDate)}
+                    Added {formatDateTime(device.createdDate)}
                   </Text>
                 </div>
                 <Button

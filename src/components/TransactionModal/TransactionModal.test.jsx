@@ -77,6 +77,9 @@ test("edit mode fills the form from the loaded transaction", async () => {
   expect(field("Account")).toHaveValue("Cash (100.00 TRY)");
   expect(field("Amount")).toHaveValue("12.50");
   expect(field("Notes")).toHaveValue("milk");
+  expect(screen.getByLabelText(/Date and Time/)).toHaveTextContent(
+    "01.11.2026 10:00"
+  );
 });
 
 // The enums list only ACTIVE categories and accounts; the transaction's own ones come with it

@@ -56,6 +56,15 @@ test("a transfer has no sign and names both accounts", () => {
   );
 });
 
+test("the date is day first with a 24-hour time, also in the accessible name", () => {
+  renderRow({ type: { value: "EXP" }, dateTime: "2026-03-05T14:07:00" });
+
+  expect(screen.getByText("05.03.2026 14:07")).toBeInTheDocument();
+  expect(row()).toHaveAccessibleName(
+    expect.stringMatching(/, 05\.03\.2026 14:07$/)
+  );
+});
+
 test("shows the payee and its category with the parent", () => {
   renderRow({
     type: { value: "EXP" },

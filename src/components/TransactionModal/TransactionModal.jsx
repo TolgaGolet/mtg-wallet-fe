@@ -12,7 +12,6 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { DateTimePicker } from "@mantine/dates";
 import { useForm } from "@mantine/form";
 import { modals } from "@mantine/modals";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +23,7 @@ import { idString } from "../../utils/ids";
 import { TYPE, TYPE_LABEL } from "../../enum/TransactionType";
 import { isNotFound } from "../../api/fetchById";
 import AmountInput from "../AmountInput";
+import DateTimeInput from "../DateTimeInput";
 import LoadError from "../LoadError";
 import { notFoundMessage } from "../NotFoundState";
 import showNotification from "../showNotification";
@@ -471,11 +471,9 @@ export default function TransactionModal({
                   </Button>
                 }
               />
-              <DateTimePicker
+              <DateTimeInput
                 label="Date and Time"
                 placeholder="Transaction date and time"
-                dropdownType="modal"
-                highlightToday={true}
                 {...form.getInputProps("dateTime")}
                 onChange={(value) => form.setFieldValue("dateTime", value)}
                 required
