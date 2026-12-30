@@ -68,6 +68,6 @@ export const page = (content, extra = {}) =>
  * @param {string} option
  */
 export async function pickOption(user, name, option) {
-  await user.click(screen.getByRole("textbox", { name }));
+  await user.click(screen.getByRole("combobox", { name }));
   await user.click(await screen.findByRole("option", { name: option }));
 }

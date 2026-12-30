@@ -69,7 +69,7 @@ beforeEach(() => {
 const renderHome = () =>
   renderWithProviders(<Home />, { auth: { user: { sub: "ada" } } });
 
-const currencyInput = () => screen.getByRole("textbox", { name: "Currency" });
+const currencyInput = () => screen.getByRole("combobox", { name: "Currency" });
 const savingStatus = () => screen.getByRole("status");
 const waitUntilLoaded = () =>
   waitFor(() => expect(currencyInput()).toBeEnabled());

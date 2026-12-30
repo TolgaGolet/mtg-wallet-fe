@@ -42,18 +42,18 @@ const renderPage = (id = "create") =>
 // stayed selected after switching to Income and the backend rejected the create
 test("changing the transaction type clears the parent category", async () => {
   const { user } = renderPage();
-  await screen.findByRole("textbox", { name: /parent category/i });
+  await screen.findByRole("combobox", { name: /parent category/i });
 
   await user.type(screen.getByRole("textbox", { name: /name/i }), "Coffee");
   await pickOption(user, /parent category/i, "Food");
-  expect(screen.getByRole("textbox", { name: /parent category/i })).toHaveValue(
-    "Food"
-  );
+  expect(
+    screen.getByRole("combobox", { name: /parent category/i })
+  ).toHaveValue("Food");
 
   await pickOption(user, /transaction type/i, "Income");
-  expect(screen.getByRole("textbox", { name: /parent category/i })).toHaveValue(
-    ""
-  );
+  expect(
+    screen.getByRole("combobox", { name: /parent category/i })
+  ).toHaveValue("");
 
   await user.click(screen.getByRole("button", { name: "Create" }));
   await waitFor(() =>
@@ -68,7 +68,7 @@ test("changing the transaction type clears the parent category", async () => {
 test("the parent list only offers categories of the selected type", async () => {
   const { user } = renderPage();
   await user.click(
-    await screen.findByRole("textbox", { name: /parent category/i })
+    await screen.findByRole("combobox", { name: /parent category/i })
   );
   expect(screen.getByRole("option", { name: "Food" })).toBeInTheDocument();
   expect(screen.queryByRole("option", { name: "Investment" })).toBeNull();
