@@ -2,7 +2,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Center, Loader, Modal } from "@mantine/core";
 
-// The dialog and @mantine/dates' DateTimePicker aren't in the main bundle (not with the login
+// The dialog and its @mantine/dates calendar aren't in the main bundle (not with the login
 // page). Pages that can open it start the download once they've rendered, so the first opening
 // only waits for its data, not for the code too.
 const loadTransactionModal = () => import("./TransactionModal");

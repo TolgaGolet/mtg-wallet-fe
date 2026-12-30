@@ -12,18 +12,17 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { DateTimePicker } from "@mantine/dates";
 import { useForm } from "@mantine/form";
 import { modals } from "@mantine/modals";
 import { useEffect, useRef, useState } from "react";
 import useAxios from "../../utils/useAxios";
-import { DATE_TIME_FORMAT } from "../../utils/dates";
 import { trLocaleFilter } from "../../utils/trLocaleFilter";
 import { accountOptionLabel, categoryLabel } from "../../utils/format";
 import { idString } from "../../utils/ids";
 import { TYPE } from "../../enum/TransactionType";
 import { isNotFound } from "../../api/fetchById";
 import AmountInput from "../AmountInput";
+import DateTimeInput from "../DateTimeInput";
 import LoadError from "../LoadError";
 import { notFoundMessage } from "../NotFoundState";
 import showNotification from "../showNotification";
@@ -346,7 +345,8 @@ export default function TransactionModal({
                 descriptionProps={{ component: "div" }}
                 onSearchChange={setKeyword}
                 rightSection={
-                  isPayeeLoading ? <Loader size="sm" type="dots" /> : null
+                  // Not null: since Mantine 9 that hides the Select's own arrow
+                  isPayeeLoading ? <Loader size="sm" type="dots" /> : undefined
                 }
                 clearable={true}
                 data={payeeList.map((payee) => ({
@@ -466,12 +466,9 @@ export default function TransactionModal({
                   </Button>
                 }
               />
-              <DateTimePicker
+              <DateTimeInput
                 label="Date and Time"
                 placeholder="Transaction date and time"
-                valueFormat={DATE_TIME_FORMAT}
-                dropdownType="modal"
-                highlightToday={true}
                 {...form.getInputProps("dateTime")}
                 onChange={(value) => form.setFieldValue("dateTime", value)}
                 required

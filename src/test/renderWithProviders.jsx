@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
-import { DatesProvider } from "@mantine/dates";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import AuthContext from "../context/AuthContext";
 
@@ -40,16 +39,16 @@ export function renderWithProviders(
       <LocationProbe />
     </MemoryRouter>
   );
+  // env="test": no transitions or portals, and dropdowns stay visible although jsdom has no layout
+  // (Mantine hides a dropdown whose field is off screen)
   const result = render(
-    <MantineProvider>
+    <MantineProvider env="test">
       <ModalsProvider>
-        <DatesProvider settings={{ timezone: "UTC" }}>
-          {auth ? (
-            <AuthContext.Provider value={auth}>{tree}</AuthContext.Provider>
-          ) : (
-            tree
-          )}
-        </DatesProvider>
+        {auth ? (
+          <AuthContext.Provider value={auth}>{tree}</AuthContext.Provider>
+        ) : (
+          tree
+        )}
       </ModalsProvider>
     </MantineProvider>
   );
@@ -75,6 +74,6 @@ export const page = (content, extra = {}) =>
  * @param {string} option
  */
 export async function pickOption(user, name, option) {
-  await user.click(screen.getByRole("textbox", { name }));
+  await user.click(screen.getByRole("combobox", { name }));
   await user.click(await screen.findByRole("option", { name: option }));
 }

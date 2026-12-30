@@ -45,7 +45,7 @@ const renderPage = (id = "create", history = []) =>
   });
 
 const nameInput = () => screen.getByRole("textbox", { name: /name/i });
-const categoryInput = () => screen.getByRole("textbox", { name: /category/i });
+const categoryInput = () => screen.getByRole("combobox", { name: /category/i });
 
 test("create sends the name and the category id as a number, then goes to the list", async () => {
   const { user, location } = renderPage();

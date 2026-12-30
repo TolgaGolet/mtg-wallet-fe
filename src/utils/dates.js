@@ -8,9 +8,18 @@ export function toLocalDateTime(date) {
   return dayjs(date).format("YYYY-MM-DDTHH:mm:ss");
 }
 
+/**
+ * The "YYYY-MM-DD" a Mantine calendar answers, as that day's local midnight (`new Date(day)` would be
+ * UTC midnight: another day west of Greenwich). A Date is what the API client sends as LocalDateTime.
+ * @param {string | null} day
+ */
+export function parseDay(day) {
+  return day ? dayjs(day).toDate() : null;
+}
+
 /** How the app shows dates and times to everyone, whatever the browser's language. */
 export const DATE_FORMAT = "DD.MM.YYYY";
-export const DATE_TIME_FORMAT = `${DATE_FORMAT} HH:mm`;
+const DATE_TIME_FORMAT = `${DATE_FORMAT} HH:mm`;
 
 /**
  * "23.12.2026", in the user's local time; "" without a value.

@@ -18,7 +18,7 @@ import { DatePickerInput } from "@mantine/dates";
 import TransactionRow from "../../components/TransactionRow";
 import LazyTransactionModal from "../../components/TransactionModal/LazyTransactionModal";
 import ListSkeleton from "../../components/ListSkeleton";
-import { DATE_FORMAT } from "../../utils/dates";
+import { DATE_FORMAT, parseDay } from "../../utils/dates";
 import useApiQuery from "../../utils/useApiQuery";
 import { trLocaleFilter } from "../../utils/trLocaleFilter";
 import { validateEntityName } from "../../validation/rules";
@@ -141,6 +141,7 @@ export default function Transactions() {
             highlightToday={true}
             clearable={true}
             {...form.getInputProps("date")}
+            onChange={(date) => form.setFieldValue("date", parseDay(date))}
             disabled={isLoading}
             size="md"
           />
