@@ -22,7 +22,7 @@ import { formatDateTime } from "../utils/dates";
  */
 export default function DateTimeInput({ value, onChange, size, ...props }) {
   const [opened, handlers] = useDisclosure(false);
-  /** @type {import("react").RefObject<HTMLInputElement>} */
+  /** @type {import("react").RefObject<HTMLInputElement | null>} */
   const timeRef = useRef(null);
   // The browser reports a half-typed time as "": keep it, so the typing isn't overwritten
   const [isTimeIncomplete, setIsTimeIncomplete] = useState(false);

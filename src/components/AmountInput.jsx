@@ -1,5 +1,4 @@
 // @ts-check
-import { forwardRef } from "react";
 import { NumberInput } from "@mantine/core";
 import { AMOUNT_MAX } from "../validation/rules";
 
@@ -10,19 +9,23 @@ import { AMOUNT_MAX } from "../validation/rules";
  * @property {string} [label]
  * @property {string} [placeholder]
  * @property {boolean} [required]
- * @typedef {AmountInputOwnProps & Omit<import("@mantine/core").NumberInputProps, keyof AmountInputOwnProps>} AmountInputProps
+ * @typedef {AmountInputOwnProps & Omit<import("@mantine/core").NumberInputProps, keyof AmountInputOwnProps> & { ref?: import("react").Ref<HTMLInputElement> }} AmountInputProps
  */
 
 /**
  * An amount field: 2 decimals, "." as the decimal and "," as the thousands separator. Typing past
  * AMOUNT_MAX is blocked, but a value is never clamped (on blur Mantine would silently change a larger
  * stored amount): forms report range errors with their validators (`validateAmountMax`).
+ * @param {AmountInputProps} props
  */
-const AmountInput = forwardRef(function AmountInput(
-  /** @type {AmountInputProps} */
-  { label, placeholder, required, form, fieldName, ...props },
-  ref
-) {
+export default function AmountInput({
+  label,
+  placeholder,
+  required,
+  form,
+  fieldName,
+  ...props
+}) {
   const inputProps = form.getInputProps(fieldName);
   // Mantine's NumberInput warns when `value` is null. Normalize null/undefined
   // to an empty string so the input behaves as an uncontrolled-empty field.
@@ -32,7 +35,6 @@ const AmountInput = forwardRef(function AmountInput(
   };
   return (
     <NumberInput
-      ref={ref}
       label={label || "Amount"}
       placeholder={placeholder || "Amount"}
       {...normalizedProps}
@@ -51,6 +53,4 @@ const AmountInput = forwardRef(function AmountInput(
       {...props}
     />
   );
-});
-
-export default AmountInput;
+}

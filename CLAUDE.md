@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-React 18 frontend (Vite, plain JavaScript with JSDoc types, no TypeScript files) for [MTG Wallet BE](https://github.com/TolgaGolet/mtg-wallet-be), a Spring Boot personal-finance API (transactions, accounts, payees, categories, JWT auth with email verification and TOTP 2FA). UI is built with Mantine v8, react-router 7 and `@tabler/icons-react`. Deployed at https://mtgwallet.onrender.com (Render static site, publishes `build/`). Node 22.12+.
+React 19 frontend (Vite, plain JavaScript with JSDoc types, no TypeScript files) for [MTG Wallet BE](https://github.com/TolgaGolet/mtg-wallet-be), a Spring Boot personal-finance API (transactions, accounts, payees, categories, JWT auth with email verification and TOTP 2FA). UI is built with Mantine v8, react-router 7 and `@tabler/icons-react`. Deployed at https://mtgwallet.onrender.com (Render static site, publishes `build/`). Node 22.12+.
 
 ## Commands
 
