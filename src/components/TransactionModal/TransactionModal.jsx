@@ -345,7 +345,8 @@ export default function TransactionModal({
                 descriptionProps={{ component: "div" }}
                 onSearchChange={setKeyword}
                 rightSection={
-                  isPayeeLoading ? <Loader size="sm" type="dots" /> : null
+                  // Not null: since Mantine 9 that hides the Select's own arrow
+                  isPayeeLoading ? <Loader size="sm" type="dots" /> : undefined
                 }
                 clearable={true}
                 data={payeeList.map((payee) => ({

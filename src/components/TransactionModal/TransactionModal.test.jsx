@@ -122,6 +122,17 @@ test("edit mode shows the transaction's inactive category and account", async ()
   );
 });
 
+// Regression: with rightSection null, Mantine 9 shows nothing where the Select's arrow belongs
+test("Payee shows its dropdown arrow once its search is done", async () => {
+  renderModal();
+  await waitFor(() => expect(select("Payee")).toHaveFocus());
+
+  const arrowOf = (name) =>
+    select(name).parentElement.querySelector(".mantine-Select-section svg");
+  await waitFor(() => expect(arrowOf("Payee")).toBeInTheDocument());
+  expect(arrowOf("Category")).toBeInTheDocument();
+});
+
 // Payees and categories belong to one transaction type
 test("switching the type clears the payee and the category", async () => {
   const { user } = renderModal({ transactionId: 5 });

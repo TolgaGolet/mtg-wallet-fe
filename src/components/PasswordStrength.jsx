@@ -22,7 +22,7 @@ export default function PasswordStrength({ value }) {
         color={progressValue === 100 ? "green" : "blue"}
         mt="xs"
       />
-      <List mt="xs" type="unordered">
+      <List mt="xs" listStyleType="none">
         {requirements.map((req) => (
           <List.Item
             key={req.label}
