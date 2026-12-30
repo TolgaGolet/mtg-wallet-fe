@@ -11,6 +11,7 @@ import { formatDateTime } from "../utils/dates";
  * @property {Date | null} [value]
  * @property {(value: Date) => void} [onChange]
  * @property {import("@mantine/core").MantineSize} [size]
+ * @property {(opened: boolean) => void} [onOpenedChange] runs when the field's dialog opens or closes
  * @typedef {DateTimeInputOwnProps & Omit<import("@mantine/dates").PickerInputBaseProps, keyof DateTimeInputOwnProps | "children" | "type" | "formattedValue" | "dropdownHandlers" | "dropdownOpened" | "onClear" | "shouldClear">} DateTimeInputProps
  */
 
@@ -24,6 +25,7 @@ export default function DateTimeInput({
   value = null,
   onChange,
   size = "sm",
+  onOpenedChange,
   ...props
 }) {
   /** @type {import("react").RefObject<HTMLInputElement | null>} */
@@ -31,7 +33,11 @@ export default function DateTimeInput({
   // The browser reports a half-typed time as "": keep it, so the typing isn't overwritten
   const [isTimeIncomplete, setIsTimeIncomplete] = useState(false);
   const [opened, handlers] = useDisclosure(false, {
-    onClose: () => setIsTimeIncomplete(false),
+    onOpen: () => onOpenedChange?.(true),
+    onClose: () => {
+      setIsTimeIncomplete(false);
+      onOpenedChange?.(false);
+    },
   });
   const current = dayjs(value ?? undefined); // now, while the field is empty
 
