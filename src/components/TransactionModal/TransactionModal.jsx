@@ -16,19 +16,19 @@ import { DateTimePicker } from "@mantine/dates";
 import { useForm } from "@mantine/form";
 import { modals } from "@mantine/modals";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import useAxios from "../../utils/useAxios";
 import { DATE_TIME_FORMAT } from "../../utils/dates";
 import { trLocaleFilter } from "../../utils/trLocaleFilter";
 import { accountOptionLabel, categoryLabel } from "../../utils/format";
 import { idString } from "../../utils/ids";
-import { TYPE, TYPE_LABEL } from "../../enum/TransactionType";
+import { TYPE } from "../../enum/TransactionType";
 import { isNotFound } from "../../api/fetchById";
 import AmountInput from "../AmountInput";
 import LoadError from "../LoadError";
 import { notFoundMessage } from "../NotFoundState";
 import showNotification from "../showNotification";
 import openDeleteConfirm from "../openDeleteConfirm";
+import CreateEntityLink from "./CreateEntityLink";
 import SuggestionBadges from "./SuggestionBadges";
 import TransactionTypeControl from "./TransactionTypeControl";
 import usePayeeSearch from "./usePayeeSearch";
@@ -74,7 +74,6 @@ export default function TransactionModal({
   onSaved,
 }) {
   const callApi = useAxios();
-  const navigate = useNavigate();
   const isEdit = transactionId !== null && transactionId !== undefined;
   const [isSaving, setIsSaving] = useState(false);
   const [typeValue, setTypeValue] = useState(TYPE.EXPENSE);
@@ -245,24 +244,12 @@ export default function TransactionModal({
   };
 
   const createAccountLink = (text) => (
-    <Box component="span" style={{ display: "block" }}>
-      <Text size="sm" component="span" style={{ display: "block" }}>
-        {text}
-      </Text>
-      <Button
-        variant="subtle"
-        size="compact-sm"
-        component="a"
-        href="/accounts/create-or-edit/create"
-        onClick={(e) => {
-          e.preventDefault();
-          close();
-          navigate("/accounts/create-or-edit/create");
-        }}
-      >
-        Create a new account
-      </Button>
-    </Box>
+    <CreateEntityLink
+      text={text}
+      label="Create a new account"
+      path="/accounts/create-or-edit/create"
+      close={close}
+    />
   );
 
   const sourceAccountId = form.getValues()?.sourceAccountId;
@@ -395,7 +382,14 @@ export default function TransactionModal({
                   form.setFieldValue("categoryId", value);
                   if (value) focusField(accountRef);
                 }}
-                nothingFoundMessage={`Nothing found. Add a new ${TYPE_LABEL[typeValue]?.toLowerCase()} category from the categories page.`}
+                nothingFoundMessage={
+                  <CreateEntityLink
+                    text="Nothing found."
+                    label="Create a new category"
+                    path={`/categories/create-or-edit/create?type=${typeValue}`}
+                    close={close}
+                  />
+                }
                 required
                 disabled={isLoading || isCategoryDisabled}
               />

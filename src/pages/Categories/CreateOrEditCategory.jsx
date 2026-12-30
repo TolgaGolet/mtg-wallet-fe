@@ -1,5 +1,5 @@
 import { Select, TextInput } from "@mantine/core";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import EntityFormPage from "../../components/entityForm/EntityFormPage";
 import useEntityForm from "../../components/entityForm/useEntityForm";
 import { validateEntityName } from "../../validation/rules";
@@ -8,6 +8,9 @@ import { idString, toId } from "../../utils/ids";
 
 export default function CreateOrEditCategory() {
   const { categoryId } = useParams();
+  const [searchParams] = useSearchParams();
+  // The transaction dialog opens the form with its own type in `?type=`
+  const requestedType = searchParams.get("type");
   const entityForm = useEntityForm({
     entity: "category",
     id: categoryId,
@@ -15,7 +18,9 @@ export default function CreateOrEditCategory() {
     listPath: "/categories",
     initialValues: {
       name: "",
-      transactionTypeValue: TYPE.EXPENSE,
+      transactionTypeValue: Object.values(TYPE).includes(requestedType)
+        ? requestedType
+        : TYPE.EXPENSE,
       parentCategoryId: null,
     },
     validate: { name: validateEntityName },
