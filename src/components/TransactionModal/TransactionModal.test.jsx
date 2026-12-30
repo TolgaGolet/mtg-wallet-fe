@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { flushSync } from "react-dom";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import TransactionModal from "./TransactionModal";
 import showNotification from "../showNotification";
 import {
@@ -200,6 +201,113 @@ test("closing an untouched form needs no confirmation", async () => {
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(close).toHaveBeenCalledTimes(1);
   expect(screen.queryByText("Unsaved Changes")).toBeNull();
+});
+
+// Regression: every open Mantine dialog heard the same Escape, so the transaction dialog closed too
+describe("Escape closes only what is on top", () => {
+  /** A browser lets React render between the listeners of one key press; jsdom runs them in one go. */
+  const renderBetweenKeyListeners = () => {
+    const { addEventListener, removeEventListener } = window;
+    const wrappers = new Map();
+    vi.spyOn(window, "addEventListener").mockImplementation(
+      (type, listener, options) => {
+        if (type === "keydown") {
+          wrappers.set(listener, (event) => {
+            listener(event);
+            flushSync(() => {});
+          });
+        }
+        addEventListener.call(
+          window,
+          type,
+          wrappers.get(listener) ?? listener,
+          options
+        );
+      }
+    );
+    vi.spyOn(window, "removeEventListener").mockImplementation(
+      (type, listener, options) =>
+        removeEventListener.call(
+          window,
+          type,
+          wrappers.get(listener) ?? listener,
+          options
+        )
+    );
+  };
+
+  const openEdit = async () => {
+    renderBetweenKeyListeners();
+    const view = renderModal({ transactionId: 5 });
+    await waitFor(() => expect(select("Payee")).toHaveValue("Market"));
+    return view;
+  };
+  const dialogCount = (count) =>
+    waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(count));
+
+  afterEach(() => {
+    cleanup(); // before the restore, or the wrapped listeners would stay on the window
+    vi.restoreAllMocks();
+  });
+
+  test("the date picker, then the dialog", async () => {
+    const { user, close } = await openEdit();
+    await user.click(screen.getByLabelText(/Date and Time/));
+    await dialogCount(2);
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(close).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  test("the date picker, then the unsaved changes prompt opens and closes", async () => {
+    const { user, close } = await openEdit();
+    await user.type(field("Notes"), "!");
+    await user.click(screen.getByLabelText(/Date and Time/));
+    await dialogCount(2);
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(screen.queryByText("Unsaved Changes")).toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText("Unsaved Changes")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(screen.queryByText("Unsaved Changes")).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  test("the delete confirmation", async () => {
+    const { user, close } = await openEdit();
+    await user.click(
+      screen.getByRole("button", { name: "Delete this transaction" })
+    );
+    await dialogCount(2);
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(mockApi.delete).not.toHaveBeenCalled();
+  });
+
+  test.each(["Payee", "Category", "Account"])("the %s list", async (name) => {
+    renderBetweenKeyListeners();
+    const { user, close } = renderModal();
+    // The dialog focuses Payee 50 ms after loading, which would close another list
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await user.click(select(name));
+    expect(select(name)).toHaveAttribute("aria-expanded", "true");
+
+    await user.keyboard("{Escape}");
+    expect(select(name)).toHaveAttribute("aria-expanded", "false");
+    expect(close).not.toHaveBeenCalled();
+  });
 });
 
 // F3/F7: the dialog loads the transaction with fetchById, so a deleted one is "not found"

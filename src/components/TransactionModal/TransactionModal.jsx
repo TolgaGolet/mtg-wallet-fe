@@ -13,7 +13,8 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { modals } from "@mantine/modals";
+import { useDebouncedValue } from "@mantine/hooks";
+import { modals, useModals } from "@mantine/modals";
 import { useEffect, useRef, useState } from "react";
 import useAxios from "../../utils/useAxios";
 import { trLocaleFilter } from "../../utils/trLocaleFilter";
@@ -77,6 +78,14 @@ export default function TransactionModal({
   const [isSaving, setIsSaving] = useState(false);
   const [typeValue, setTypeValue] = useState(TYPE.EXPENSE);
   const [isCategoryDisabled, setIsCategoryDisabled] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+
+  // Mantine's dialogs each listen for Escape on the window, so one press would also close this one
+  // under its date picker or a confirmation. React can render between those listeners: the 0 ms
+  // debounce keeps Escape off until the press that closed the upper dialog is over.
+  const { modals: openPrompts } = useModals();
+  const isCovered = isDatePickerOpen || openPrompts.length > 0;
+  const [wasCovered] = useDebouncedValue(isCovered, 0);
 
   const payeeRef = useRef(null);
   const categoryRef = useRef(null);
@@ -269,6 +278,7 @@ export default function TransactionModal({
     <Modal
       opened
       onClose={onClose}
+      closeOnEscape={!isCovered && !wasCovered}
       withCloseButton={false}
       title={
         <Box w="100%">
@@ -471,6 +481,7 @@ export default function TransactionModal({
                 placeholder="Transaction date and time"
                 {...form.getInputProps("dateTime")}
                 onChange={(value) => form.setFieldValue("dateTime", value)}
+                onOpenedChange={setIsDatePickerOpen}
                 required
                 disabled={isLoading}
                 mt="md"
