@@ -6,10 +6,14 @@ import { DatesProvider } from "@mantine/dates";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import AuthContext from "../context/AuthContext";
 
-/** Shows the current path, so tests can assert where a page navigated to. */
+/** Shows the current path and query, so tests can assert where a page navigated to. */
 function LocationProbe() {
-  const location = useLocation();
-  return <div data-testid="location">{location.pathname}</div>;
+  const { pathname, search } = useLocation();
+  return (
+    <div data-testid="location" data-search={search}>
+      {pathname}
+    </div>
+  );
 }
 
 /**
@@ -17,7 +21,8 @@ function LocationProbe() {
  * - `route`: the URL to start at; `path`: the route pattern that renders `ui` (for useParams).
  * - `auth`: an AuthContext value, for components that read it (omit to render without one).
  * - `history`: paths visited before `route` (in order), so the page can navigate back.
- * Returns RTL's result plus a `user` (user-event) and `location()` (the current path).
+ * Returns RTL's result plus a `user` (user-event), `location()` (the current path) and
+ * `search()` (the current query string, "" without one).
  */
 export function renderWithProviders(
   ui,
@@ -52,6 +57,7 @@ export function renderWithProviders(
     ...result,
     user: userEvent.setup(),
     location: () => result.getByTestId("location").textContent,
+    search: () => result.getByTestId("location").dataset.search,
   };
 }
 
