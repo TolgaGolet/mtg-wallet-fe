@@ -30,8 +30,8 @@ Live demo at: https://mtgwallet.onrender.com
 
 ## 🛠️ Technology Stack
 
-- **React 18** with **react-router 7**
-- **Mantine 7** (UI components, forms, dates, notifications)
+- **React 19** with **react-router 7**
+- **Mantine 9** (UI components, forms, dates, notifications)
 - **Vite** (dev server and build) and **Vitest** + **React Testing Library** (tests)
 - **ESLint** and **Prettier**; JSDoc types checked with `tsc` (`npm run typecheck`)
 

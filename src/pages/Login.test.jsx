@@ -13,7 +13,7 @@ const renderLogin = (loginUser) =>
 
 async function signIn(user) {
   await user.type(screen.getByRole("textbox", { name: /username/i }), "ada");
-  await user.type(screen.getByLabelText(/password/i), "secret");
+  await user.type(screen.getByLabelText(/^password/i), "secret");
   await user.click(screen.getByRole("button", { name: "Sign in" }));
 }
 

@@ -12,23 +12,23 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { DateTimePicker } from "@mantine/dates";
 import { useForm } from "@mantine/form";
-import { modals } from "@mantine/modals";
+import { useDebouncedValue } from "@mantine/hooks";
+import { modals, useModals } from "@mantine/modals";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import useAxios from "../../utils/useAxios";
-import { DATE_TIME_FORMAT } from "../../utils/dates";
 import { trLocaleFilter } from "../../utils/trLocaleFilter";
 import { accountOptionLabel, categoryLabel } from "../../utils/format";
 import { idString } from "../../utils/ids";
-import { TYPE, TYPE_LABEL } from "../../enum/TransactionType";
+import { TYPE } from "../../enum/TransactionType";
 import { isNotFound } from "../../api/fetchById";
 import AmountInput from "../AmountInput";
+import DateTimeInput from "../DateTimeInput";
 import LoadError from "../LoadError";
 import { notFoundMessage } from "../NotFoundState";
 import showNotification from "../showNotification";
 import openDeleteConfirm from "../openDeleteConfirm";
+import CreateEntityLink from "./CreateEntityLink";
 import SuggestionBadges from "./SuggestionBadges";
 import TransactionTypeControl from "./TransactionTypeControl";
 import usePayeeSearch from "./usePayeeSearch";
@@ -74,11 +74,18 @@ export default function TransactionModal({
   onSaved,
 }) {
   const callApi = useAxios();
-  const navigate = useNavigate();
   const isEdit = transactionId !== null && transactionId !== undefined;
   const [isSaving, setIsSaving] = useState(false);
   const [typeValue, setTypeValue] = useState(TYPE.EXPENSE);
   const [isCategoryDisabled, setIsCategoryDisabled] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+
+  // Mantine's dialogs each listen for Escape on the window, so one press would also close this one
+  // under its date picker or a confirmation. React can render between those listeners: the 0 ms
+  // debounce keeps Escape off until the press that closed the upper dialog is over.
+  const { modals: openPrompts } = useModals();
+  const isCovered = isDatePickerOpen || openPrompts.length > 0;
+  const [wasCovered] = useDebouncedValue(isCovered, 0);
 
   const payeeRef = useRef(null);
   const categoryRef = useRef(null);
@@ -245,24 +252,12 @@ export default function TransactionModal({
   };
 
   const createAccountLink = (text) => (
-    <Box component="span" style={{ display: "block" }}>
-      <Text size="sm" component="span" style={{ display: "block" }}>
-        {text}
-      </Text>
-      <Button
-        variant="subtle"
-        size="compact-sm"
-        component="a"
-        href="/accounts/create-or-edit/create"
-        onClick={(e) => {
-          e.preventDefault();
-          close();
-          navigate("/accounts/create-or-edit/create");
-        }}
-      >
-        Create a new account
-      </Button>
-    </Box>
+    <CreateEntityLink
+      text={text}
+      label="Create a new account"
+      path="/accounts/create-or-edit/create"
+      close={close}
+    />
   );
 
   const sourceAccountId = form.getValues()?.sourceAccountId;
@@ -283,6 +278,7 @@ export default function TransactionModal({
     <Modal
       opened
       onClose={onClose}
+      closeOnEscape={!isCovered && !wasCovered}
       withCloseButton={false}
       title={
         <Box w="100%">
@@ -359,7 +355,8 @@ export default function TransactionModal({
                 descriptionProps={{ component: "div" }}
                 onSearchChange={setKeyword}
                 rightSection={
-                  isPayeeLoading ? <Loader size="sm" type="dots" /> : null
+                  // Not null: since Mantine 9 that hides the Select's own arrow
+                  isPayeeLoading ? <Loader size="sm" type="dots" /> : undefined
                 }
                 clearable={true}
                 data={payeeList.map((payee) => ({
@@ -395,7 +392,14 @@ export default function TransactionModal({
                   form.setFieldValue("categoryId", value);
                   if (value) focusField(accountRef);
                 }}
-                nothingFoundMessage={`Nothing found. Add a new ${TYPE_LABEL[typeValue]?.toLowerCase()} category from the categories page.`}
+                nothingFoundMessage={
+                  <CreateEntityLink
+                    text="Nothing found."
+                    label="Create a new category"
+                    path={`/categories/create-or-edit/create?type=${typeValue}`}
+                    close={close}
+                  />
+                }
                 required
                 disabled={isLoading || isCategoryDisabled}
               />
@@ -472,14 +476,12 @@ export default function TransactionModal({
                   </Button>
                 }
               />
-              <DateTimePicker
+              <DateTimeInput
                 label="Date and Time"
                 placeholder="Transaction date and time"
-                valueFormat={DATE_TIME_FORMAT}
-                dropdownType="modal"
-                highlightToday={true}
                 {...form.getInputProps("dateTime")}
                 onChange={(value) => form.setFieldValue("dateTime", value)}
+                onOpenedChange={setIsDatePickerOpen}
                 required
                 disabled={isLoading}
                 mt="md"

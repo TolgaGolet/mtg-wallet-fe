@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { flushSync } from "react-dom";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import TransactionModal from "./TransactionModal";
 import showNotification from "../showNotification";
 import {
@@ -69,12 +70,14 @@ const renderModal = (props = {}) => {
 };
 
 const field = (name) => screen.getByRole("textbox", { name });
+/** One of the dialog's Selects. */
+const select = (name) => screen.getByRole("combobox", { name });
 
 test("edit mode fills the form from the loaded transaction", async () => {
   renderModal({ transactionId: 5 });
-  await waitFor(() => expect(field("Payee")).toHaveValue("Market"));
-  expect(field("Category")).toHaveValue("Groceries");
-  expect(field("Account")).toHaveValue("Cash (100.00 TRY)");
+  await waitFor(() => expect(select("Payee")).toHaveValue("Market"));
+  expect(select("Category")).toHaveValue("Groceries");
+  expect(select("Account")).toHaveValue("Cash (100.00 TRY)");
   expect(field("Amount")).toHaveValue("12.50");
   expect(field("Notes")).toHaveValue("milk");
   expect(screen.getByLabelText(/Date and Time/)).toHaveTextContent(
@@ -111,8 +114,8 @@ test("edit mode shows the transaction's inactive category and account", async ()
   );
   renderModal({ transactionId: 5 });
 
-  await waitFor(() => expect(field("Category")).toHaveValue("Retired"));
-  expect(field("Account")).toHaveValue("Old (0.00 TRY)");
+  await waitFor(() => expect(select("Category")).toHaveValue("Retired"));
+  expect(select("Account")).toHaveValue("Old (0.00 TRY)");
   expect(mockApi.post).not.toHaveBeenCalledWith(
     "category/search",
     expect.anything(),
@@ -120,24 +123,35 @@ test("edit mode shows the transaction's inactive category and account", async ()
   );
 });
 
+// Regression: with rightSection null, Mantine 9 shows nothing where the Select's arrow belongs
+test("Payee shows its dropdown arrow once its search is done", async () => {
+  renderModal();
+  await waitFor(() => expect(select("Payee")).toHaveFocus());
+
+  const arrowOf = (name) =>
+    select(name).parentElement.querySelector(".mantine-Select-section svg");
+  await waitFor(() => expect(arrowOf("Payee")).toBeInTheDocument());
+  expect(arrowOf("Category")).toBeInTheDocument();
+});
+
 // Payees and categories belong to one transaction type
 test("switching the type clears the payee and the category", async () => {
   const { user } = renderModal({ transactionId: 5 });
-  await waitFor(() => expect(field("Payee")).toHaveValue("Market"));
+  await waitFor(() => expect(select("Payee")).toHaveValue("Market"));
 
   await user.click(screen.getByText("Income"));
 
-  expect(field("Payee")).toHaveValue("");
-  expect(field("Category")).toHaveValue("");
+  expect(select("Payee")).toHaveValue("");
+  expect(select("Category")).toHaveValue("");
 });
 
 test("a transfer only offers other accounts with the source's currency", async () => {
   const { user } = renderModal();
-  await waitFor(() => expect(field("Account")).toBeEnabled());
+  await waitFor(() => expect(select("Account")).toBeEnabled());
   await user.click(screen.getByText("Transfer"));
   await pickOption(user, "Account", "Cash (100.00 TRY)");
 
-  await user.click(field("Target Account"));
+  await user.click(select("Target Account"));
   expect(
     await screen.findByRole("option", { name: "Bank (50.00 TRY)" })
   ).toBeInTheDocument();
@@ -149,26 +163,26 @@ test("a transfer only offers other accounts with the source's currency", async (
 // middle of the next step (this test was flaky under full-suite load)
 test("changing the source to another currency clears the chosen target", async () => {
   const { user } = renderModal();
-  await waitFor(() => expect(field("Payee")).toHaveFocus());
+  await waitFor(() => expect(select("Payee")).toHaveFocus());
   await user.click(screen.getByText("Transfer"));
-  await waitFor(() => expect(field("Payee")).toHaveFocus());
+  await waitFor(() => expect(select("Payee")).toHaveFocus());
   await pickOption(user, "Account", "Cash (100.00 TRY)");
-  await waitFor(() => expect(field("Target Account")).toHaveFocus());
+  await waitFor(() => expect(select("Target Account")).toHaveFocus());
   await pickOption(user, "Target Account", "Bank (50.00 TRY)");
   await waitFor(() => expect(field("Amount")).toHaveFocus());
-  expect(field("Target Account")).toHaveValue("Bank (50.00 TRY)");
+  expect(select("Target Account")).toHaveValue("Bank (50.00 TRY)");
 
   // A searchable Select filters its options by the text in it
-  await user.clear(field("Account"));
+  await user.clear(select("Account"));
   await pickOption(user, "Account", "Dollars (5.00 USD)");
 
-  await waitFor(() => expect(field("Target Account")).toHaveValue(""));
+  await waitFor(() => expect(select("Target Account")).toHaveValue(""));
 });
 
 test("closing with unsaved changes asks for confirmation", async () => {
   const { user, close } = renderModal();
   // The dialog focuses Payee 50 ms after loading; let that happen so it can't take over the typing
-  await waitFor(() => expect(field("Payee")).toHaveFocus());
+  await waitFor(() => expect(select("Payee")).toHaveFocus());
   await new Promise((resolve) => setTimeout(resolve, 100));
   await user.type(field("Notes"), "coffee");
   expect(field("Notes")).toHaveValue("coffee");
@@ -189,12 +203,203 @@ test("closing an untouched form needs no confirmation", async () => {
   expect(screen.queryByText("Unsaved Changes")).toBeNull();
 });
 
+// Regression: every open Mantine dialog heard the same Escape, so the transaction dialog closed too
+describe("Escape closes only what is on top", () => {
+  /** A browser lets React render between the listeners of one key press; jsdom runs them in one go. */
+  const renderBetweenKeyListeners = () => {
+    const { addEventListener, removeEventListener } = window;
+    const wrappers = new Map();
+    vi.spyOn(window, "addEventListener").mockImplementation(
+      (type, listener, options) => {
+        if (type === "keydown") {
+          wrappers.set(listener, (event) => {
+            listener(event);
+            flushSync(() => {});
+          });
+        }
+        addEventListener.call(
+          window,
+          type,
+          wrappers.get(listener) ?? listener,
+          options
+        );
+      }
+    );
+    vi.spyOn(window, "removeEventListener").mockImplementation(
+      (type, listener, options) =>
+        removeEventListener.call(
+          window,
+          type,
+          wrappers.get(listener) ?? listener,
+          options
+        )
+    );
+  };
+
+  const openEdit = async () => {
+    renderBetweenKeyListeners();
+    const view = renderModal({ transactionId: 5 });
+    await waitFor(() => expect(select("Payee")).toHaveValue("Market"));
+    return view;
+  };
+  const dialogCount = (count) =>
+    waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(count));
+
+  afterEach(() => {
+    cleanup(); // before the restore, or the wrapped listeners would stay on the window
+    vi.restoreAllMocks();
+  });
+
+  test("the date picker, then the dialog", async () => {
+    const { user, close } = await openEdit();
+    await user.click(screen.getByLabelText(/Date and Time/));
+    await dialogCount(2);
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(close).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  test("the date picker, then the unsaved changes prompt opens and closes", async () => {
+    const { user, close } = await openEdit();
+    await user.type(field("Notes"), "!");
+    await user.click(screen.getByLabelText(/Date and Time/));
+    await dialogCount(2);
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(screen.queryByText("Unsaved Changes")).toBeNull();
+
+    await user.keyboard("{Escape}");
+    expect(await screen.findByText("Unsaved Changes")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(screen.queryByText("Unsaved Changes")).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  test("the delete confirmation", async () => {
+    const { user, close } = await openEdit();
+    await user.click(
+      screen.getByRole("button", { name: "Delete this transaction" })
+    );
+    await dialogCount(2);
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(mockApi.delete).not.toHaveBeenCalled();
+  });
+
+  test.each(["Payee", "Category", "Account"])("the %s list", async (name) => {
+    renderBetweenKeyListeners();
+    const { user, close } = renderModal();
+    // The dialog focuses Payee 50 ms after loading, which would close another list
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await user.click(select(name));
+    expect(select(name)).toHaveAttribute("aria-expanded", "true");
+
+    await user.keyboard("{Escape}");
+    expect(select(name)).toHaveAttribute("aria-expanded", "false");
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
 // F3/F7: the dialog loads the transaction with fetchById, so a deleted one is "not found"
 test("a deleted transaction shows 'not found'", async () => {
   mockApi.post.mockImplementation(() => page([]));
   renderModal({ transactionId: 99 });
   expect(await screen.findByText("Transaction not found")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+describe("when a search finds nothing", () => {
+  // The dialog focuses Payee 50 ms after loading; let that happen so it can't take over the typing
+  const renderSettled = async () => {
+    const view = renderModal();
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return view;
+  };
+
+  test.each([
+    ["Expense", "EXP"],
+    ["Income", "INC"],
+    ["Transfer", "TRA"],
+  ])(
+    "Category offers to create one of the dialog's type (%s)",
+    async (label, type) => {
+      const { user, close, location, search } = await renderSettled();
+      if (type !== "EXP") {
+        await user.click(screen.getByText(label));
+        await waitFor(() => expect(select("Payee")).toHaveFocus());
+      }
+      await user.type(select("Category"), "zzz");
+      expect(await screen.findByText("Nothing found.")).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("option", { name: "Create a new category" })
+      );
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(location()).toBe("/categories/create-or-edit/create");
+      expect(search()).toBe(`?type=${type}`);
+    }
+  );
+
+  test("Category offers it in edit mode too", async () => {
+    const { user } = renderModal({ transactionId: 5 });
+    await waitFor(() => expect(select("Category")).toHaveValue("Groceries"));
+    // The loaded payee locks its category; another type unlocks it
+    await waitFor(() => expect(select("Category")).toBeDisabled());
+    await user.click(screen.getByText("Income"));
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
+    await user.type(select("Category"), "zzz");
+
+    expect(
+      await screen.findByRole("option", { name: "Create a new category" })
+    ).toHaveAttribute("href", "/categories/create-or-edit/create?type=INC");
+  });
+
+  test("Account offers to create an account", async () => {
+    const { user, close, location, search } = await renderSettled();
+    await user.type(select("Account"), "zzz");
+    expect(await screen.findByText("Nothing found.")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("option", { name: "Create a new account" })
+    );
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(location()).toBe("/accounts/create-or-edit/create");
+    expect(search()).toBe("");
+  });
+
+  // Tab closes the dropdown, so the keyboard reaches the button the way it reaches any option
+  test.each([
+    ["Category", "Create a new category", "/categories/create-or-edit/create"],
+    ["Account", "Create a new account", "/accounts/create-or-edit/create"],
+  ])(
+    "%s: the arrow key and Enter open the create form",
+    async (name, button, path) => {
+      const { user, close, location } = await renderSettled();
+      await user.type(select(name), "zzz");
+      const option = await screen.findByRole("option", { name: button });
+
+      await user.keyboard("{ArrowDown}");
+      expect(select(name)).toHaveAttribute("aria-activedescendant", option.id);
+      expect(close).not.toHaveBeenCalled();
+      await user.keyboard("{Enter}");
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(location()).toBe(path);
+    }
+  );
 });
 
 describe("saving", () => {
@@ -213,7 +418,7 @@ describe("saving", () => {
 
   const loadEdit = async (props = {}) => {
     const view = renderModal({ transactionId: 5, ...props });
-    await waitFor(() => expect(field("Payee")).toHaveValue("Market"));
+    await waitFor(() => expect(select("Payee")).toHaveValue("Market"));
     return view;
   };
 
@@ -298,7 +503,7 @@ describe("saving", () => {
     );
     const { user, onSaved } = renderModal({ transactionId: 5 });
     await waitFor(() =>
-      expect(field("Target Account")).toHaveValue("Bank (50.00 TRY)")
+      expect(select("Target Account")).toHaveValue("Bank (50.00 TRY)")
     );
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -360,13 +565,13 @@ describe("saving", () => {
     const { user, close, onSaved } = renderModal({
       loadedRecentTransactions: [TRANSACTION],
     });
-    await waitFor(() => expect(field("Payee")).toHaveFocus());
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
 
     await user.click(screen.getByRole("button", { name: "Use payee Market" }));
-    await waitFor(() => expect(field("Category")).toHaveValue("Groceries"), {
+    await waitFor(() => expect(select("Category")).toHaveValue("Groceries"), {
       timeout: 2000,
     });
-    expect(field("Category")).toBeDisabled();
+    expect(select("Category")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Use account Cash" }));
     await waitFor(() => expect(field("Amount")).toHaveFocus());
     await user.type(field("Amount"), "20");
@@ -389,9 +594,9 @@ describe("saving", () => {
   // The backend's TransactionWriteRequest.NEW_PAYEE_ID (-1) means "create a payee from payeeName"
   test("a new payee is sent as id -1 with its name, without the (New) suffix", async () => {
     const { user, onSaved } = renderModal();
-    await waitFor(() => expect(field("Payee")).toHaveFocus());
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
 
-    await user.type(field("Payee"), "Bakery");
+    await user.type(select("Payee"), "Bakery");
     await user.click(
       await screen.findByRole(
         "option",
@@ -399,9 +604,9 @@ describe("saving", () => {
         { timeout: 2000 }
       )
     );
-    await waitFor(() => expect(field("Category")).toHaveFocus());
+    await waitFor(() => expect(select("Category")).toHaveFocus());
     await pickOption(user, "Category", "Groceries");
-    await waitFor(() => expect(field("Account")).toHaveFocus());
+    await waitFor(() => expect(select("Account")).toHaveFocus());
     await pickOption(user, "Account", "Cash (100.00 TRY)");
     await waitFor(() => expect(field("Amount")).toHaveFocus());
     await user.type(field("Amount"), "3");
@@ -423,7 +628,7 @@ describe("saving", () => {
   test("All fills in the selected account's whole balance", async () => {
     // The suggestion badge picks the account without a dropdown, which a late re-render can close
     const { user } = renderModal({ loadedRecentTransactions: [TRANSACTION] });
-    await waitFor(() => expect(field("Payee")).toHaveFocus());
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
     await user.click(screen.getByRole("button", { name: "Use account Cash" }));
     await waitFor(() => expect(field("Amount")).toHaveFocus());
 

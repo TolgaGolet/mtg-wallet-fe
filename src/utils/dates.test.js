@@ -1,6 +1,7 @@
 import {
   formatDate,
   formatDateTime,
+  parseDay,
   getDateGroup,
   toLocalDateTime,
 } from "./dates";
@@ -42,6 +43,18 @@ describe("getDateGroup", () => {
   test("future dates and missing dates", () => {
     expect(getDateGroup(new Date(2026, 10, 15), now)).toBe("Today");
     expect(getDateGroup(null, now)).toBe("Older");
+  });
+});
+
+describe("parseDay", () => {
+  // Mantine 8 calendars answer strings; the backend needs the day's local midnight
+  test("a calendar day is its local midnight, not UTC's", () => {
+    expect(parseDay("2026-03-05")).toEqual(new Date(2026, 2, 5));
+    expect(toLocalDateTime(parseDay("2026-07-15"))).toBe("2026-07-15T00:00:00");
+  });
+
+  test("a cleared date stays empty", () => {
+    expect(parseDay(null)).toBeNull();
   });
 });
 

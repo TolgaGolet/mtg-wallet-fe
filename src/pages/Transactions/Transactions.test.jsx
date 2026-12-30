@@ -84,3 +84,25 @@ test("the date filter shows the day first", async () => {
   expect(await screen.findByText("Market")).toBeInTheDocument();
   expect(screen.getByLabelText("Date")).toHaveTextContent("05.03.2026");
 });
+
+// Regression: Mantine 8 calendars answer "YYYY-MM-DD" strings, which the backend's LocalDateTime
+// rejects; the search must keep sending a Date
+test("a picked date is searched as that day's local midnight", async () => {
+  mockApi.post.mockImplementation(() => page([TRANSACTION]));
+  const date = new Date(2026, 2, 5).toISOString();
+  const { user } = renderWithProviders(<Transactions />, {
+    route: `/transactions?filter=${encodeURIComponent(JSON.stringify({ date }))}`,
+  });
+  expect(await screen.findByText("Market")).toBeInTheDocument();
+
+  await user.click(screen.getByLabelText("Date"));
+  await user.click(await screen.findByRole("button", { name: "9 March 2026" }));
+  expect(screen.getByLabelText("Date")).toHaveTextContent("09.03.2026");
+  await user.click(screen.getByRole("button", { name: "Search" }));
+
+  await waitFor(() =>
+    expect(transactionSearchCalls().at(-1)[1].dateTime).toEqual(
+      new Date(2026, 2, 9)
+    )
+  );
+});
