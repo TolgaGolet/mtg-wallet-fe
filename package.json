@@ -25,7 +25,7 @@
     "@mantine/hooks": "^8.3.18",
     "@mantine/modals": "^8.3.18",
     "@mantine/notifications": "^8.3.18",
-    "@tabler/icons-react": "^2.41.0",
+    "@tabler/icons-react": "^3.64.0",
     "axios": "^1.23.0",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
