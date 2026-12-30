@@ -19,7 +19,7 @@ export function parseDay(day) {
 
 /** How the app shows dates and times to everyone, whatever the browser's language. */
 export const DATE_FORMAT = "DD.MM.YYYY";
-export const DATE_TIME_FORMAT = `${DATE_FORMAT} HH:mm`;
+const DATE_TIME_FORMAT = `${DATE_FORMAT} HH:mm`;
 
 /**
  * "23.12.2026", in the user's local time; "" without a value.

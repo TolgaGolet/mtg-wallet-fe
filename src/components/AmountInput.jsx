@@ -9,7 +9,7 @@ import { AMOUNT_MAX } from "../validation/rules";
  * @property {string} [label]
  * @property {string} [placeholder]
  * @property {boolean} [required]
- * @typedef {AmountInputOwnProps & Omit<import("@mantine/core").NumberInputProps, keyof AmountInputOwnProps> & { ref?: import("react").Ref<HTMLInputElement> }} AmountInputProps
+ * @typedef {AmountInputOwnProps & Omit<import("@mantine/core").NumberInputProps, keyof AmountInputOwnProps>} AmountInputProps
  */
 
 /**

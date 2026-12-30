@@ -20,33 +20,33 @@ import { formatDateTime } from "../utils/dates";
  * hour and minute boxes to type in.
  * @param {DateTimeInputProps} props
  */
-export default function DateTimeInput({ value, onChange, size, ...props }) {
-  const [opened, handlers] = useDisclosure(false);
+export default function DateTimeInput({
+  value = null,
+  onChange,
+  size = "sm",
+  ...props
+}) {
   /** @type {import("react").RefObject<HTMLInputElement | null>} */
   const timeRef = useRef(null);
   // The browser reports a half-typed time as "": keep it, so the typing isn't overwritten
   const [isTimeIncomplete, setIsTimeIncomplete] = useState(false);
+  const [opened, handlers] = useDisclosure(false, {
+    onClose: () => setIsTimeIncomplete(false),
+  });
   const current = dayjs(value ?? undefined); // now, while the field is empty
 
-  const close = () => {
-    setIsTimeIncomplete(false);
-    handlers.close();
-  };
+  /** Both in local time; `day` is the "YYYY-MM-DD" the calendar answers. */
+  const change = (/** @type {string} */ day, /** @type {string} */ time) =>
+    onChange?.(dayjs(`${day}T${time}`).toDate());
 
-  const changeDate = (/** @type {string | null} */ date) => {
-    if (!date) return;
-    const day = dayjs(date);
-    onChange?.(
-      current.year(day.year()).month(day.month()).date(day.date()).toDate()
-    );
+  const changeDate = (/** @type {string} */ day) => {
+    change(day, current.format("HH:mm:ss"));
     timeRef.current?.focus();
   };
 
   const changeTime = (/** @type {string} */ time) => {
     setIsTimeIncomplete(!time);
-    if (!time) return;
-    const [hours, minutes] = time.split(":").map(Number);
-    onChange?.(current.hour(hours).minute(minutes).startOf("minute").toDate());
+    if (time) change(current.format("YYYY-MM-DD"), time);
   };
 
   return (
@@ -55,17 +55,17 @@ export default function DateTimeInput({ value, onChange, size, ...props }) {
       type="default"
       dropdownType="modal"
       size={size}
-      value={value ?? null}
+      value={value}
       formattedValue={formatDateTime(value)}
       dropdownOpened={opened && !props.disabled}
-      dropdownHandlers={{ ...handlers, close }}
+      dropdownHandlers={handlers}
       shouldClear={false}
       onClear={() => {}}
     >
       <DatePicker
         size={size}
         highlightToday
-        value={value ?? null}
+        value={value}
         defaultDate={current.toDate()}
         onChange={changeDate}
       />
@@ -80,14 +80,14 @@ export default function DateTimeInput({ value, onChange, size, ...props }) {
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
             event.preventDefault(); // don't submit the form around the field
-            close();
+            handlers.close();
           }}
         />
         <ActionIcon
           variant="default"
-          size={`input-${size ?? "sm"}`}
+          size={`input-${size}`}
           aria-label="Done"
-          onClick={close}
+          onClick={handlers.close}
         >
           <CheckIcon size="30%" />
         </ActionIcon>

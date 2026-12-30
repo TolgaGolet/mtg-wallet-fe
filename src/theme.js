@@ -1,5 +1,5 @@
 // @ts-check
-import { createTheme, Switch } from "@mantine/core";
+import { createTheme } from "@mantine/core";
 
 /** Where Mantine's newer defaults would change how the app already looks, this keeps the look. */
 export const theme = createTheme({
@@ -7,7 +7,8 @@ export const theme = createTheme({
   defaultRadius: "sm",
   fontWeights: { medium: "500" },
   components: {
-    // Since Mantine 8 a switch draws a dot inside its thumb
-    Switch: Switch.extend({ defaultProps: { withThumbIndicator: false } }),
+    // Since Mantine 8 a switch draws a dot inside its thumb. Not `Switch.extend`: importing the
+    // component here would put its code in the main bundle.
+    Switch: { defaultProps: { withThumbIndicator: false } },
   },
 });
