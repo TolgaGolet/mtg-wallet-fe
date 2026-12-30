@@ -1,0 +1,16 @@
+/* button.badge outranks Mantine's own badge styles, whichever stylesheet loads last */
+button.badge {
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+button.badge:focus-visible {
+  background-color: var(--mantine-primary-color-light-hover);
+}
+
+/* Touch screens keep :hover after a tap, which would leave the badge coloured */
+@media (hover: hover) {
+  button.badge:hover {
+    background-color: var(--mantine-primary-color-light-hover);
+  }
+}

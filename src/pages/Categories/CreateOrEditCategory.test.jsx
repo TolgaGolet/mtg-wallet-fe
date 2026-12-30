@@ -19,6 +19,7 @@ const ENUMS = {
   transactionTypes: [
     { value: "EXP", label: "Expense" },
     { value: "INC", label: "Income" },
+    { value: "TRA", label: "Transfer" },
   ],
   parentCategoryList: [
     { value: "3", label: "Food", transactionType: { value: "EXP" } },
@@ -32,9 +33,9 @@ beforeEach(() => {
   mockApi.put.mockReset().mockImplementation(() => ok({}));
 });
 
-const renderPage = (id = "create") =>
+const renderPage = (id = "create", query = "") =>
   renderWithProviders(<CreateOrEditCategory />, {
-    route: `/categories/create-or-edit/${id}`,
+    route: `/categories/create-or-edit/${id}${query}`,
     path: "/categories/create-or-edit/:categoryId",
   });
 
@@ -72,6 +73,54 @@ test("the parent list only offers categories of the selected type", async () => 
   );
   expect(screen.getByRole("option", { name: "Food" })).toBeInTheDocument();
   expect(screen.queryByRole("option", { name: "Investment" })).toBeNull();
+});
+
+// The transaction dialog's "Create a new category" button sends its type in the query
+test.each([
+  ["?type=INC", "Income"],
+  ["?type=TRA", "Transfer"],
+  ["?type=EXP", "Expense"],
+  ["?type=nope", "Expense"],
+  ["", "Expense"],
+])("create mode with the query '%s' starts as %s", async (query, label) => {
+  renderPage("create", query);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("combobox", { name: /transaction type/i })
+    ).toHaveValue(label)
+  );
+});
+
+test("a type from the query is what the create request sends", async () => {
+  const { user, location } = renderPage("create", "?type=INC");
+  await user.type(
+    await screen.findByRole("textbox", { name: /^name/i }),
+    "Bonus"
+  );
+  await user.click(screen.getByRole("button", { name: "Create" }));
+  await waitFor(() =>
+    expect(mockApi.post).toHaveBeenCalledWith("category/create", {
+      name: "Bonus",
+      transactionTypeValue: "INC",
+      parentCategoryId: null,
+    })
+  );
+  await waitFor(() => expect(location()).toBe("/categories"));
+});
+
+test("edit mode keeps the category's own type whatever the query says", async () => {
+  mockApi.post.mockImplementation(() =>
+    page([{ id: 5, name: "Coffee", transactionType: { value: "EXP" } }])
+  );
+  renderPage("5", "?type=INC");
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: /^name/i })).toHaveValue(
+      "Coffee"
+    )
+  );
+  expect(
+    screen.getByRole("combobox", { name: /transaction type/i })
+  ).toHaveValue("Expense");
 });
 
 // Regression (F3): a deleted or foreign id opened an empty form in edit mode

@@ -199,6 +199,90 @@ test("a deleted transaction shows 'not found'", async () => {
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
+describe("when a search finds nothing", () => {
+  // The dialog focuses Payee 50 ms after loading; let that happen so it can't take over the typing
+  const renderSettled = async () => {
+    const view = renderModal();
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return view;
+  };
+
+  test.each([
+    ["Expense", "EXP"],
+    ["Income", "INC"],
+    ["Transfer", "TRA"],
+  ])(
+    "Category offers to create one of the dialog's type (%s)",
+    async (label, type) => {
+      const { user, close, location, search } = await renderSettled();
+      if (type !== "EXP") {
+        await user.click(screen.getByText(label));
+        await waitFor(() => expect(select("Payee")).toHaveFocus());
+      }
+      await user.type(select("Category"), "zzz");
+      expect(await screen.findByText("Nothing found.")).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("option", { name: "Create a new category" })
+      );
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(location()).toBe("/categories/create-or-edit/create");
+      expect(search()).toBe(`?type=${type}`);
+    }
+  );
+
+  test("Category offers it in edit mode too", async () => {
+    const { user } = renderModal({ transactionId: 5 });
+    await waitFor(() => expect(select("Category")).toHaveValue("Groceries"));
+    // The loaded payee locks its category; another type unlocks it
+    await waitFor(() => expect(select("Category")).toBeDisabled());
+    await user.click(screen.getByText("Income"));
+    await waitFor(() => expect(select("Payee")).toHaveFocus());
+    await user.type(select("Category"), "zzz");
+
+    expect(
+      await screen.findByRole("option", { name: "Create a new category" })
+    ).toHaveAttribute("href", "/categories/create-or-edit/create?type=INC");
+  });
+
+  test("Account offers to create an account", async () => {
+    const { user, close, location, search } = await renderSettled();
+    await user.type(select("Account"), "zzz");
+    expect(await screen.findByText("Nothing found.")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("option", { name: "Create a new account" })
+    );
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(location()).toBe("/accounts/create-or-edit/create");
+    expect(search()).toBe("");
+  });
+
+  // Tab closes the dropdown, so the keyboard reaches the button the way it reaches any option
+  test.each([
+    ["Category", "Create a new category", "/categories/create-or-edit/create"],
+    ["Account", "Create a new account", "/accounts/create-or-edit/create"],
+  ])(
+    "%s: the arrow key and Enter open the create form",
+    async (name, button, path) => {
+      const { user, close, location } = await renderSettled();
+      await user.type(select(name), "zzz");
+      const option = await screen.findByRole("option", { name: button });
+
+      await user.keyboard("{ArrowDown}");
+      expect(select(name)).toHaveAttribute("aria-activedescendant", option.id);
+      expect(close).not.toHaveBeenCalled();
+      await user.keyboard("{Enter}");
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(location()).toBe(path);
+    }
+  );
+});
+
 describe("saving", () => {
   /** The request every save of the unchanged TRANSACTION sends. */
   const EDIT_REQUEST = {

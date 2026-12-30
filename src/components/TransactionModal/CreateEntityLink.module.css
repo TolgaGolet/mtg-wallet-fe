@@ -1,0 +1,5 @@
+/* Focus stays in the search box, so the keyboard's current choice needs its own focus ring */
+.link[data-combobox-selected] {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
