@@ -282,6 +282,16 @@ describe("Escape closes only what is on top", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  test("the date picker from its time field", async () => {
+    const { user, close } = await openEdit();
+    await user.click(screen.getByLabelText(/Date and Time/));
+    await user.click(await screen.findByRole("spinbutton", { name: "Hours" }));
+
+    await user.keyboard("{Escape}");
+    await dialogCount(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
   test("the delete confirmation", async () => {
     const { user, close } = await openEdit();
     await user.click(
