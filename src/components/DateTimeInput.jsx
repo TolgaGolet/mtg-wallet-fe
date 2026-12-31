@@ -1,7 +1,7 @@
 // @ts-check
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { ActionIcon, CheckIcon, Group } from "@mantine/core";
-import { DatePicker, PickerInputBase, TimeInput } from "@mantine/dates";
+import { DatePicker, PickerInputBase, TimePicker } from "@mantine/dates";
 import { useDisclosure } from "@mantine/hooks";
 import dayjs from "dayjs";
 import { formatDateTime } from "../utils/dates";
@@ -16,9 +16,8 @@ import { formatDateTime } from "../utils/dates";
  */
 
 /**
- * A date and time field whose dialog holds a calendar and the browser's own time field, so phones keep
- * their time wheel. Mantine's DateTimePicker did the same until version 7; since 8 it has separate
- * hour and minute boxes to type in.
+ * A date and time field whose dialog holds a calendar and a time field that is always 24-hour. The
+ * browser's own time field isn't used: the browser or device would decide between 24-hour and AM/PM.
  * @param {DateTimeInputProps} props
  */
 export default function DateTimeInput({
@@ -29,15 +28,10 @@ export default function DateTimeInput({
   ...props
 }) {
   /** @type {import("react").RefObject<HTMLInputElement | null>} */
-  const timeRef = useRef(null);
-  // The browser reports a half-typed time as "": keep it, so the typing isn't overwritten
-  const [isTimeIncomplete, setIsTimeIncomplete] = useState(false);
+  const hoursRef = useRef(null);
   const [opened, handlers] = useDisclosure(false, {
     onOpen: () => onOpenedChange?.(true),
-    onClose: () => {
-      setIsTimeIncomplete(false);
-      onOpenedChange?.(false);
-    },
+    onClose: () => onOpenedChange?.(false),
   });
   const current = dayjs(value ?? undefined); // now, while the field is empty
 
@@ -47,11 +41,11 @@ export default function DateTimeInput({
 
   const changeDate = (/** @type {string} */ day) => {
     change(day, current.format("HH:mm:ss"));
-    timeRef.current?.focus();
+    hoursRef.current?.focus();
   };
 
   const changeTime = (/** @type {string} */ time) => {
-    setIsTimeIncomplete(!time);
+    // "" while the time is half-typed: the field shows the typing itself, and the value waits for the rest
     if (time) change(current.format("YYYY-MM-DD"), time);
   };
 
@@ -76,13 +70,17 @@ export default function DateTimeInput({
         onChange={changeDate}
       />
       <Group gap="md" mt="md" wrap="nowrap" align="stretch">
-        <TimeInput
-          ref={timeRef}
+        <TimePicker
+          hoursRef={hoursRef}
+          format="24h"
+          role="group"
           aria-label="Time"
+          hoursInputLabel="Hours"
+          minutesInputLabel="Minutes"
           flex={1}
           size={size}
-          value={value && !isTimeIncomplete ? current.format("HH:mm") : ""}
-          onChange={(event) => changeTime(event.currentTarget.value)}
+          value={value ? current.format("HH:mm") : ""}
+          onChange={changeTime}
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
             event.preventDefault(); // don't submit the form around the field
