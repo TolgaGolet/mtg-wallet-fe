@@ -14,6 +14,19 @@ export function formatAmount(value) {
   return Number.isFinite(number) ? amountFormat.format(number) : "";
 }
 
+const rateFormat = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+
+/**
+ * Formats an exchange rate as plain text, with two to four decimals, e.g. 1.17255 -> "1.1726".
+ * @param {number} value
+ */
+export function formatRate(value) {
+  return rateFormat.format(value);
+}
+
 /**
  * Label for an account in a select, e.g. "Cash (1,234.50 TRY)".
  * @param {{ name: string, balance?: number, currency?: { value?: string } }} account

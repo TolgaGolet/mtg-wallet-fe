@@ -26,6 +26,7 @@ import { Interval } from "../../enum/Interval";
 import AmountFormatter from "../../components/AmountFormatter";
 import LoadError from "../../components/LoadError";
 import classes from "./Home.module.css";
+import ConversionNote from "./ConversionNote";
 import { saveHomeCurrency, useHomeCurrencySave } from "./homeCurrencySave";
 
 const INTERVAL_OPTIONS = [
@@ -79,8 +80,9 @@ function IntervalPicker({ value, onChange }) {
 }
 
 /**
- * The net value and profit/loss for the chosen currency and interval. Owns the currency choice
- * (saved on the account in the background, see homeCurrencySave) and the hide-balances toggle.
+ * The net value and profit/loss of all accounts, converted into the chosen currency by the
+ * backend, for the chosen interval. Owns the currency choice (saved on the account in the
+ * background, see homeCurrencySave) and the hide-balances toggle.
  * Changing `reloadKey` refetches the net value (e.g. after a transaction was saved).
  */
 export default function NetValueCard({ reloadKey }) {
@@ -127,6 +129,7 @@ export default function NetValueCard({ reloadKey }) {
     { enabled: Boolean(selectedCurrency) }
   );
   const netValueData = netValueQuery.data;
+  const isLoading = netValueQuery.loading || currenciesQuery.loading;
 
   const retry = () => {
     if (currenciesQuery.error) {
@@ -142,7 +145,7 @@ export default function NetValueCard({ reloadKey }) {
   }
 
   const renderValues = () => {
-    if (netValueQuery.loading || currenciesQuery.loading) {
+    if (isLoading) {
       return <Skeleton height={40} mt={-15} />;
     }
     if (!netValueData) {
@@ -245,6 +248,10 @@ export default function NetValueCard({ reloadKey }) {
       <Group align="flex-end" gap="xs" mt={25}>
         {renderValues()}
       </Group>
+      <ConversionNote
+        conversion={isLoading ? null : netValueData?.conversion}
+        currency={selectedCurrency}
+      />
       <IntervalPicker value={selectedInterval} onChange={setSelectedInterval} />
     </Paper>
   );
