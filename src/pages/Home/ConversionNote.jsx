@@ -1,5 +1,5 @@
 // @ts-check
-import { Group, Text } from "@mantine/core";
+import { Group, Stack, Text } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { formatDateTime } from "../../utils/dates";
 import { formatRate } from "../../utils/format";
@@ -51,14 +51,16 @@ export default function ConversionNote({ conversion, currency }) {
   }
   if (!conversion.available) {
     return (
-      <Warning>
-        Exchange rates aren&apos;t available right now, so only your {currency}{" "}
-        accounts are counted.
-      </Warning>
+      <Stack mt="xs">
+        <Warning>
+          Exchange rates aren&apos;t available right now, so only your{" "}
+          {currency} accounts are counted.
+        </Warning>
+      </Stack>
     );
   }
   return (
-    <>
+    <Stack gap={4} mt="xs">
       <Text size="xs" c="dimmed">
         {conversion.rates.map((rate) => rateLabel(rate, currency)).join(" · ")}
         {` (${formatDateTime(conversion.publishedAt)})`}
@@ -69,6 +71,6 @@ export default function ConversionNote({ conversion, currency }) {
           off.
         </Warning>
       )}
-    </>
+    </Stack>
   );
 }
