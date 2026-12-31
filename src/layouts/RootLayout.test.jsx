@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import RootLayout from "./RootLayout";
+import classes from "./RootLayout.module.css";
 import { renderWithProviders } from "../test/renderWithProviders";
 
 /** A window.matchMedia whose min-width queries can be switched to "desktop" from the test. */
@@ -107,6 +108,23 @@ test("the logout button logs out", async () => {
   await user.click(screen.getByRole("button", { name: "Logout" }));
 
   expect(logoutUser).toHaveBeenCalledTimes(1);
+});
+
+// `.light` is display: none in light mode; it is only for the sun icon of the color scheme toggle
+test("the logout icon is not hidden in light mode, on desktop or in the mobile menu", async () => {
+  const { user } = renderLayout();
+  const logoutIcon = (container) =>
+    within(container)
+      .getByRole("button", { name: "Logout" })
+      .querySelector("svg");
+
+  expect(logoutIcon(document.body)).toHaveClass(classes.icon);
+  expect(logoutIcon(document.body)).not.toHaveClass(classes.light);
+
+  await openMobileMenu(user);
+
+  expect(logoutIcon(mainNavs()[1])).toHaveClass(classes.icon);
+  expect(logoutIcon(mainNavs()[1])).not.toHaveClass(classes.light);
 });
 
 describe("mobile menu", () => {

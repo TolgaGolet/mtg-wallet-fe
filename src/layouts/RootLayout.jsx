@@ -116,10 +116,7 @@ export default function RootLayout() {
                     size="xl"
                     aria-label="Logout"
                   >
-                    <IconLogout
-                      className={cx(classes.icon, classes.light)}
-                      stroke={1.5}
-                    />
+                    <IconLogout className={classes.icon} stroke={1.5} />
                   </ActionIcon>
                 ) : null}
               </Group>
@@ -155,10 +152,7 @@ export default function RootLayout() {
                 justify="center"
                 fullWidth
                 leftSection={
-                  <IconLogout
-                    className={cx(classes.icon, classes.light)}
-                    stroke={1.5}
-                  />
+                  <IconLogout className={classes.icon} stroke={1.5} />
                 }
                 variant="default"
                 mt="md"
