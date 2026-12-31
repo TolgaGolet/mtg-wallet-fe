@@ -227,6 +227,20 @@ test("outdated rates come with a warning, and the total stays", async () => {
   expect(screen.getByText("₺ 1,500.00")).toBeInTheDocument();
 });
 
+// A status element that appears together with its text is often not read out
+test("the warning appears inside a status that was already on the page", async () => {
+  let answer;
+  mockHome({ netValue: () => new Promise((resolve) => (answer = resolve)) });
+  renderCard();
+  await waitFor(() => expect(answer).toBeDefined());
+  const statuses = screen.getAllByRole("status");
+
+  answer(ok({ ...GAIN, conversion: conversion({ outdated: true }) }));
+
+  const warning = await screen.findByText(/exchange rates are out of date/);
+  expect(statuses).toContain(warning.closest("[role=status]"));
+});
+
 test("without rates it says that only the picked currency is counted", async () => {
   mockConversion(
     conversion({ available: false, publishedAt: null, rates: [] })

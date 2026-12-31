@@ -70,7 +70,8 @@ const renderHome = () =>
   renderWithProviders(<Home />, { auth: { user: { sub: "ada" } } });
 
 const currencyInput = () => screen.getByRole("combobox", { name: "Currency" });
-const savingStatus = () => screen.getByRole("status");
+// The first status is the currency save; the second is the exchange rate warning
+const savingStatus = () => screen.getAllByRole("status")[0];
 const waitUntilLoaded = () =>
   waitFor(() => expect(currencyInput()).toBeEnabled());
 const waitUntilSaved = () =>

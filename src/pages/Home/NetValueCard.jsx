@@ -248,12 +248,10 @@ export default function NetValueCard({ reloadKey }) {
       <Group align="flex-end" gap="xs" mt={25}>
         {renderValues()}
       </Group>
-      {!isLoading && (
-        <ConversionNote
-          conversion={netValueData?.conversion}
-          currency={selectedCurrency}
-        />
-      )}
+      <ConversionNote
+        conversion={isLoading ? null : netValueData?.conversion}
+        currency={selectedCurrency}
+      />
       <IntervalPicker value={selectedInterval} onChange={setSelectedInterval} />
     </Paper>
   );
