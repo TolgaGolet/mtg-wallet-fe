@@ -1,4 +1,9 @@
-import { accountOptionLabel, categoryLabel, formatAmount } from "./format";
+import {
+  accountOptionLabel,
+  categoryLabel,
+  formatAmount,
+  formatRate,
+} from "./format";
 
 test("formatAmount uses two decimals and , as the thousands separator", () => {
   expect(formatAmount(1234.5)).toBe("1,234.50");
@@ -26,4 +31,10 @@ test("categoryLabel adds the parent in brackets", () => {
     "Rent"
   );
   expect(categoryLabel(undefined)).toBe("");
+});
+
+test("formatRate keeps two to four decimals", () => {
+  expect(formatRate(40)).toBe("40.00");
+  expect(formatRate(1.17255)).toBe("1.1726");
+  expect(formatRate(1234.5)).toBe("1,234.50");
 });

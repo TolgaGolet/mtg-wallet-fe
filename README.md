@@ -10,6 +10,7 @@ track of your daily transactions, account balances, and much more in the future.
 - **Transaction Tracking**: Record, categorize and view transaction history, with filters and quick-pick suggestions
 - **Account Balances**: Keep track of your accounts' balances easily
 - **Profits and Losses**: See your net value and profit/loss by day, week, month or year
+- **Currency Conversion**: See the total of all accounts in one currency, with the exchange rates used
 - **Sign-up and Login**: Email verification, password reset and account recovery
 - **Two-Factor Authentication (2FA)**: Set up TOTP with a QR code and sign in with an authenticator app
 - **Sessions Across Tabs**: Logging in or out in one tab updates the others

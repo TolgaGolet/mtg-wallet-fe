@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import NetValueCard from "./NetValueCard";
 import { resetHomeCurrencySave } from "./homeCurrencySave";
+import { formatDateTime } from "../../utils/dates";
 import { ok, renderWithProviders } from "../../test/renderWithProviders";
 
 const mockApi = vi.hoisted(() => ({ get: vi.fn() }));
@@ -172,4 +173,81 @@ test("a failed currency load retries the currencies, then loads the net value", 
 
   expect(await screen.findByText("₺ 1,500.00")).toBeInTheDocument();
   expect(callsTo("home/enums")).toHaveLength(2);
+});
+
+const conversion = (values) => ({
+  available: true,
+  outdated: false,
+  publishedAt: "2026-11-10T09:00:00Z",
+  rates: [
+    { currency: { value: "USD", label: "US Dollar" }, rate: 40.5 },
+    { currency: { value: "EUR", label: "Euro" }, rate: 47.12345 },
+  ],
+  ...values,
+});
+const mockConversion = (value) =>
+  mockHome({ netValue: () => ok({ ...GAIN, conversion: value }) });
+
+test("shows the exchange rates the total was worked out with, and their local time", async () => {
+  mockConversion(conversion());
+  renderCard();
+
+  expect(
+    await screen.findByText(
+      `1 USD = 40.50 TRY · 1 EUR = 47.1235 TRY (${formatDateTime("2026-11-10T09:00:00Z")})`
+    )
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/out of date/)).toBeNull();
+});
+
+test("a rate below 1 is shown the other way round", async () => {
+  mockHome({
+    enums: () =>
+      ok({ ...ENUMS, selectedCurrency: { value: "USD", label: "US Dollar" } }),
+    netValue: () =>
+      ok({
+        ...GAIN,
+        conversion: conversion({
+          rates: [{ currency: { value: "TRY" }, rate: 0.025 }],
+        }),
+      }),
+  });
+  renderCard();
+
+  expect(await screen.findByText(/1 USD = 40\.00 TRY/)).toBeInTheDocument();
+});
+
+test("outdated rates come with a warning, and the total stays", async () => {
+  mockConversion(conversion({ outdated: true }));
+  renderCard();
+
+  const warning = await screen.findByText(/exchange rates are out of date/);
+  expect(warning.closest("[role=status]")).not.toBeNull();
+  expect(screen.getByText(/1 USD = 40\.50 TRY/)).toBeInTheDocument();
+  expect(screen.getByText("₺ 1,500.00")).toBeInTheDocument();
+});
+
+test("without rates it says that only the picked currency is counted", async () => {
+  mockConversion(
+    conversion({ available: false, publishedAt: null, rates: [] })
+  );
+  renderCard();
+
+  const warning = await screen.findByText(
+    /only your TRY\s+accounts are counted/
+  );
+  expect(warning.closest("[role=status]")).not.toBeNull();
+  expect(screen.queryByText(/1 USD/)).toBeNull();
+});
+
+test.each([
+  ["nothing had to be converted", null],
+  ["the backend doesn't convert yet", undefined],
+])("no rates or warning when %s", async (_case, value) => {
+  mockConversion(value);
+  renderCard();
+
+  expect(await screen.findByText("₺ 1,500.00")).toBeInTheDocument();
+  expect(screen.queryByText(/exchange rates/i)).toBeNull();
+  expect(screen.queryByText(/1 USD/)).toBeNull();
 });
